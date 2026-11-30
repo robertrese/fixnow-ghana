@@ -43,7 +43,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .s-tablist button{flex:1 1 0;min-width:0;min-height:56px;border:0;background:transparent;border-radius:12px;font-size:.875rem;font-weight:700;color:var(--muted);padding:6px 2px;line-height:1.15}
 .s-tablist button[aria-current="page"]{background:var(--deep);color:var(--on-deep)}
 .s-tabs .count{display:block;font-size:.8rem;font-weight:400}
-.s-side-head{display:none}
+.s-side-head, .s-side-foot{display:none}
 @media (min-width:900px){
   .s-topbar{display:none}
   .s-shell{display:grid;grid-template-columns:268px minmax(0,1fr);min-height:100vh;min-height:100dvh}
@@ -51,9 +51,11 @@ button,input,select,textarea{font:inherit;color:inherit}
   .s-tabs::before{content:"";display:block;height:12px;margin:0 -14px 18px;background:var(--kente) repeat-x;background-size:72px 12px}
   .s-side-head{display:block;color:var(--on-deep);padding:0 6px 16px;margin-bottom:12px;border-bottom:1px solid rgba(255,253,248,.18)}
   .s-side-head .s-brand{margin-bottom:12px}
-  .s-side-head .who{font-size:.95rem}
-  .s-side-head .who b{display:block}
-  .s-side-head .btn{margin-top:12px;width:100%;background:transparent;color:var(--on-deep);border-color:rgba(255,253,248,.55)}
+  /* Who is signed in and Sign out, at the bottom of the menu */
+  .s-side-foot{display:block;align-self:stretch;margin-top:auto;padding:16px 6px 0;border-top:1px solid rgba(255,253,248,.18);color:var(--on-deep)}
+  .s-side-foot .who{font-size:.95rem}
+  .s-side-foot .who b{display:block}
+  .s-side-foot .btn{margin-top:12px;width:100%;background:transparent;color:var(--on-deep);border-color:rgba(255,253,248,.55)}
   .s-tablist{display:block}
   .s-tablist button{flex:0 0 auto;width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;font-size:1rem;color:rgba(255,253,248,.88);padding:10px 14px;margin-bottom:4px;min-height:48px}
   .s-tabs .count{font-size:.95rem;font-weight:700}
@@ -232,7 +234,7 @@ input,select,textarea{border-radius:16px}
   .s-tabs{position:sticky;top:14px;left:auto;right:auto;bottom:auto;width:244px;height:calc(100vh - 28px);height:calc(100dvh - 28px);margin:14px 0 14px 14px;padding:0 12px 18px;border:0;border-radius:28px;background:linear-gradient(180deg, #123329, #0d2a22 55%);box-shadow:none;overflow-x:hidden;overflow-y:auto}
   .s-tabs::before{margin:0 -12px 18px}
   .s-side-head{border-bottom:0;padding:0 4px 14px}
-  .s-side-head .btn{min-height:48px}
+  .s-side-foot .btn{min-height:48px}
   .s-tablist button{min-height:44px;margin-bottom:4px;padding:0 14px;border-radius:14px;color:#dfe6e1;font-size:.9375rem;font-weight:600}
   .s-tablist button[aria-current="page"]{background:#fffdf8;color:#0d2a22;font-weight:700}
   .s-tabs .count{font-size:.875rem}
@@ -334,7 +336,7 @@ input,select,textarea{border-radius:16px}
 @media (min-width:900px){
   /* The kente strip at the top of the panel: it stretches across (the phone bar centres its items, which had left it
      0 px wide and invisible on laptops). In the folded rail it is a short strip above the logo. */
-  .s-tabs::before{align-self:stretch}
+  .s-tabs::before, .s-side-head{align-self:stretch}
   .s-brand-text{min-width:0;white-space:nowrap}
   .s-tab-label{white-space:nowrap}
   html.menu-pinned .s-logo-pinned{display:block}
@@ -350,9 +352,13 @@ input,select,textarea{border-radius:16px}
   html:not(.menu-pinned) .s-menu-toggle{display:block;flex:0 0 auto;width:56px;height:48px;margin:0;padding:4px 8px;border:0;border-radius:14px;background:transparent;cursor:pointer}
   html:not(.menu-pinned) .s-menu-toggle img{display:block;margin:0}
   html:not(.menu-pinned) .s-tabs:not(.is-open) .s-side-head{padding:0 0 14px}
-  html:not(.menu-pinned) .s-tabs:not(.is-open) .s-brand{margin-bottom:0}
+  /* The logo row is the same height folded and open (even with Large text), so the rows below never move */
+  html:not(.menu-pinned) .s-tabs .s-brand{height:48px}
   html:not(.menu-pinned) .s-tabs:not(.is-open) .s-brand-text, html:not(.menu-pinned) .s-tabs:not(.is-open) .s-tab-label{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-  html:not(.menu-pinned) .s-tabs:not(.is-open) .who, html:not(.menu-pinned) .s-tabs:not(.is-open) [data-sign-out], html:not(.menu-pinned) .s-tabs:not(.is-open) .s-menu-pin{display:none}
+  /* Folded: the pin keeps its space (invisible, not focusable) so opening the menu never moves the section rows
+     under the pointer; who is signed in and Sign out are at the bottom and appear only when it is open. */
+  html:not(.menu-pinned) .s-tabs:not(.is-open) .s-menu-pin{visibility:hidden}
+  html:not(.menu-pinned) .s-tabs:not(.is-open) .s-side-foot{display:none}
   html:not(.menu-pinned) .s-tabs:not(.is-open) .s-tablist button{position:relative;justify-content:center;padding:0}
   html:not(.menu-pinned) .s-tabs:not(.is-open) .s-tab-icon{margin-right:0}
   html:not(.menu-pinned) .s-tabs:not(.is-open) .count{position:absolute;top:1px;right:2px;min-width:18px;padding:1px 5px;border-radius:999px;background:var(--gold);color:#0d2a22;font-size:.6875rem;font-weight:700;line-height:1.3;text-align:center}

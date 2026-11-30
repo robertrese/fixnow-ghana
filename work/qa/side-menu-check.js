@@ -33,7 +33,9 @@ function measure(page, menu, main, marker) {
     return {
       left: Math.round(r.left), width: Math.round(r.width), open: m.classList.contains("is-open"),
       contentLeft: Math.round(content.getBoundingClientRect().left + parseFloat(getComputedStyle(content).paddingLeft)),
-      markerLeft: Math.round(markerBox.left), shadow: getComputedStyle(m).boxShadow
+      markerLeft: Math.round(markerBox.left), shadow: getComputedStyle(m).boxShadow,
+      // Where each menu row sits from the top: opening the menu must never move a row under the pointer.
+      rowTops: [...m.querySelectorAll(".nav button[data-app-view], .nav button[data-open-notifications], #tabButtons button")].filter((b) => b.getClientRects().length).map((b) => Math.round(b.getBoundingClientRect().top)).join(",")
     };
   }, [menu, main, marker]);
 }
@@ -56,6 +58,9 @@ async function menuChecks(page, { label, width, menu, main, marker, toggle, pin,
   await wait(500);
   const opened = await geo();
   check(!early.open && opened.open && opened.width === 244 && opened.contentLeft === 110 && opened.markerLeft === folded.markerLeft && opened.shadow !== "none", `${label}: resting on it opens the 244 px menu after a short delay, over the page with a shadow; the page does not move`);
+  // The rows stay where they were, so the row under the pointer is still the one the person was aiming at (WebKit
+  // caught this: the pin, and in the staff area who is signed in and Sign out, used to push the rows down when it opened).
+  check(folded.rowTops.length > 0 && opened.rowTops === folded.rowTops, `${label}: opening it does not move the menu rows (${folded.rowTops} then ${opened.rowTops})`);
   await page.mouse.move(width - 40, 320);
   await wait(120);
   const stillOpen = (await geo()).open;
