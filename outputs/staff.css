@@ -322,3 +322,48 @@ input,select,textarea{border-radius:16px}
   [data-theme="dark"] .s-split-detail{border:1px solid var(--line);box-shadow:none}
   [data-theme="dark"] .s-split-list .s-item.is-chosen{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 }
+
+/* V4 polish, collapsible side menu (900 px and wider; staff.js opens and closes it). By default a slim 76 px rail on
+   the same floating dark green panel, 14 px from the edges: a short kente strip, the logo tile ("Menu") and the
+   section icons (the current section keeps its paper pill; counts become a small badge on the icon). The labels stay
+   in the page for screen readers. The full 244 px menu (with who is signed in, Sign out and "Keep menu open") opens
+   over the page with a soft shadow, so the page never moves. Pinned (html.menu-pinned) it is the full menu as before
+   and the page starts after it. The width change takes 200 ms and is off under prefers-reduced-motion. It sits above
+   a full case page (40) and below dialogs (60) and the toast (70). Phones and tablets keep the bottom bar. */
+.s-menu-toggle, .s-menu-pin, .s-logo-pinned{display:none}
+@media (min-width:900px){
+  /* The kente strip at the top of the panel: it stretches across (the phone bar centres its items, which had left it
+     0 px wide and invisible on laptops). In the folded rail it is a short strip above the logo. */
+  .s-tabs::before{align-self:stretch}
+  .s-brand-text{min-width:0;white-space:nowrap}
+  .s-tab-label{white-space:nowrap}
+  html.menu-pinned .s-logo-pinned{display:block}
+  .s-menu-pin{display:flex;align-items:center;width:100%;min-height:44px;margin:0 0 12px;padding:0 14px;border:1px solid rgba(253,250,241,.24);border-radius:999px;background:transparent;color:#dfe6e1;font:inherit;font-size:.875rem;font-weight:600;white-space:nowrap;cursor:pointer}
+  .s-menu-pin svg{flex:0 0 auto;width:18px;height:18px;margin-right:10px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .s-menu-pin[aria-pressed="true"]{border-color:rgba(253,250,241,.55);background:rgba(253,250,241,.12);color:#fffdf8}
+  .s-menu-pin[aria-pressed="true"] svg{fill:currentColor}
+  html:not(.menu-pinned) .s-shell{grid-template-columns:90px minmax(0,1fr)}
+  html:not(.menu-pinned) .s-tabs:not([hidden]) ~ .s-main{grid-column:2}
+  html:not(.menu-pinned) .s-tabs{position:fixed;left:14px;top:14px;z-index:50;width:76px;margin:0;padding:0 10px 18px;transition:width .2s ease, padding .2s ease, box-shadow .2s ease}
+  html:not(.menu-pinned) .s-tabs::before{margin:0 -10px 18px}
+  html:not(.menu-pinned) .s-page{left:90px}
+  html:not(.menu-pinned) .s-menu-toggle{display:block;flex:0 0 auto;width:56px;height:48px;margin:0;padding:4px 8px;border:0;border-radius:14px;background:transparent;cursor:pointer}
+  html:not(.menu-pinned) .s-menu-toggle img{display:block;margin:0}
+  html:not(.menu-pinned) .s-tabs:not(.is-open) .s-side-head{padding:0 0 14px}
+  html:not(.menu-pinned) .s-tabs:not(.is-open) .s-brand{margin-bottom:0}
+  html:not(.menu-pinned) .s-tabs:not(.is-open) .s-brand-text, html:not(.menu-pinned) .s-tabs:not(.is-open) .s-tab-label{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  html:not(.menu-pinned) .s-tabs:not(.is-open) .who, html:not(.menu-pinned) .s-tabs:not(.is-open) [data-sign-out], html:not(.menu-pinned) .s-tabs:not(.is-open) .s-menu-pin{display:none}
+  html:not(.menu-pinned) .s-tabs:not(.is-open) .s-tablist button{position:relative;justify-content:center;padding:0}
+  html:not(.menu-pinned) .s-tabs:not(.is-open) .s-tab-icon{margin-right:0}
+  html:not(.menu-pinned) .s-tabs:not(.is-open) .count{position:absolute;top:1px;right:2px;min-width:18px;padding:1px 5px;border-radius:999px;background:var(--gold);color:#0d2a22;font-size:.6875rem;font-weight:700;line-height:1.3;text-align:center}
+  html:not(.menu-pinned) .s-tabs.is-open{width:244px;padding:0 12px 18px;box-shadow:0 18px 48px rgba(13,42,34,.35)}
+  html:not(.menu-pinned) .s-tabs.is-open::before{margin:0 -12px 18px}
+  html:not(.menu-pinned) .s-tabs.is-open .s-menu-toggle{width:44px;padding:2px}
+}
+@media (min-width:900px) and (hover:hover){
+  .s-menu-pin:hover{background:rgba(253,250,241,.1)}
+  html:not(.menu-pinned) .s-menu-toggle:hover{background:rgba(253,250,241,.1)}
+}
+@media (min-width:900px) and (prefers-reduced-motion:reduce){
+  html:not(.menu-pinned) .s-tabs{transition:none}
+}

@@ -189,7 +189,7 @@ function screen(id, group, label, note) { if (!screens.some((s) => s.id === id))
         await staff.waitForSelector("#staffView:not([hidden]) h1");
         await staff.waitForTimeout(700);
       };
-      const signOut = async () => { await staff.click(isPhone ? ".s-topbar [data-sign-out]" : ".s-side-head [data-sign-out]"); await staff.waitForSelector("#signInView:not([hidden])"); };
+      const signOut = async () => { if (!isPhone && !(await staff.isVisible(".s-side-head [data-sign-out]"))) await staff.click("#menuToggle"); await staff.click(isPhone ? ".s-topbar [data-sign-out]" : ".s-side-head [data-sign-out]"); await staff.waitForSelector("#signInView:not([hidden])"); };
       // On the laptop (1280 px) a report opens beside the list, so there is no page to close; on the phone it has its own page.
       const closeStaffPage = async () => { if (await staff.evaluate(() => !document.querySelector("#staffPage").hidden)) await staff.click("#pageBack"); };
       await staff.goto(STAFF_URL, { waitUntil: "load" });

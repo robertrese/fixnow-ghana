@@ -202,6 +202,8 @@ const devices = [["phone", 390, 844], ["small", 320, 640], ["laptop", 1280, 800]
         localStorage.setItem("fixnow-gh-v3-responder-reports", JSON.stringify([{ id: "FN-OLD", contact: "old" }]));
         localStorage.setItem("fixnow-gh-v3-sync", JSON.stringify({ server: "x", token: "old-token", user: { id: 1 } }));
       });
+      // On a laptop the side menu is folded to icons; Sign out is in the full menu, opened with the logo tile ("Menu").
+      if (device === "laptop" && !(await page.isVisible(".s-side-head [data-sign-out]"))) await page.click("#menuToggle");
       await page.click(device === "laptop" ? ".s-side-head [data-sign-out]" : ".s-topbar [data-sign-out]");
       if (await page.evaluate(() => !document.querySelector("#dialogBackdrop").hidden)) {
         if (!/not sent yet/.test(await page.textContent("#dialogBody"))) fail(`${label}: sign-out should warn about unsent updates`);

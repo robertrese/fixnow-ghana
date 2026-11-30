@@ -27,6 +27,8 @@ npm run qa:all         # both of the above
 npm run qa:offline     # offline reopening and saving, service workers on: the demo (docs/, served under /fixnow-ghana/) and the
                        # normal app open offline from every entry address; demo reports stay Demo only; a normal report with a photo
                        # survives reopening, stays Not sent yet, and sends once (one report on the server) after reconnecting
+npm run qa:menu        # the collapsible laptop side menu, resident and staff: folded 76 px rail, names kept for screen readers,
+                       # hover delays (150 ms in, 300 ms out), Tab and Escape, the Menu button and touch laptops, Keep menu open
 npm run qa:journey     # the public demo's complete journey on docs/: sample Nearby and filters, similar report,
                        # the seven simulated steps (confirm and reopen), labels, sample offices, WCAG, nothing leaves the page
 npm run qa:outcomes    # what a visitor sees (also: motion timing, focus and reduced motion, section 11): demo banner never covers a heading (320, 390, 1280 px, Large text), My reports
