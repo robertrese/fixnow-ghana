@@ -261,7 +261,9 @@
       if (pointerInside || tapped) return;
       setOpen(false);
     });
-    toggle.addEventListener("click", () => { const open = !isOpen(); setOpen(open); tapped = open; });
+    // Menu: if the menu is only open because the pointer or keyboard focus is on it, the click keeps it open rather than
+    // shutting it under the person's hand; a second click closes it.
+    toggle.addEventListener("click", () => { const open = !isOpen() || !tapped; setOpen(open); tapped = open; });
     menu.addEventListener("keydown", (event) => {
       if (event.key !== "Escape" || !isOpen()) return;
       setOpen(false);

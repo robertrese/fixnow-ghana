@@ -7454,8 +7454,10 @@ body.map-unavailable [data-focus-public]{display:none}
         if (pointerInside || tapped) return;
         setOpen(false);
       });
+      // Menu: opens a closed menu and keeps it open. If the menu is only open because the pointer or keyboard focus is
+      // on it, the click keeps it open rather than shutting it under the person's hand; a second click closes it.
       toggle.addEventListener("click", () => {
-        const open = !isOpen();
+        const open = !isOpen() || !tapped;
         setOpen(open);
         tapped = open;
       });

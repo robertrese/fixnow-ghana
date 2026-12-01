@@ -510,4 +510,8 @@ assert(qaScripts.qa.includes("npm run qa:menu") && qaScripts["qa:menu"] === "nod
 assert(railBlock.includes("html:not(.menu-pinned) .rail:not(.is-open) .rail-pin{visibility:hidden}") && !railBlock.includes(".rail-pin{display:none}\n") && railBlock.includes("html:not(.menu-pinned) .rail .brand{height:64px;"), "folded, the resident pin keeps its space and the logo row its height, so opening never moves the rows");
 assert(staffWide.includes("html:not(.menu-pinned) .s-tabs:not(.is-open) .s-menu-pin{visibility:hidden}") && staffWide.includes("html:not(.menu-pinned) .s-tabs .s-brand{height:48px}") && /<div class="s-tablist" id="tabButtons"><\/div>[\s\S]*?<div class="s-side-foot">\s*<div class="who" id="sideWho"><\/div>\s*<button class="btn" type="button" data-sign-out>Sign out<\/button>/.test(staffHtmlMenu), "in the staff menu the pin keeps its space and who is signed in and Sign out sit below the sections, so opening never moves them");
 
+// Clicking Menu while the menu is only open from hover or focus keeps it open instead of shutting it under the
+// person's hand (WebKit QA, 1 December 2026); a second click closes it.
+assert(html.includes("const open = !isOpen() || !tapped;") && staffJs.includes("const open = !isOpen() || !tapped;"), "clicking Menu while the menu is open from hovering keeps it open, in the app and the staff area");
+
 console.log("V2 design and safety guard test passed");

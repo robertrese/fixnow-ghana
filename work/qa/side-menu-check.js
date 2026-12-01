@@ -92,6 +92,21 @@ async function menuChecks(page, { label, width, menu, main, marker, toggle, pin,
   await page.mouse.click(spot.x, spot.y);
   await wait(250);
   check(tapOpen && !(await geo()).open, `${label}: the logo tile opens it, and a tap outside closes it`);
+  // With a mouse, the menu is already open from resting on the logo tile when the person clicks it: the click must keep
+  // it open (WebKit caught it closing under the pointer); a second click closes it.
+  const tile = await page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, toggle);
+  await page.mouse.move(tile.x, tile.y);
+  await wait(500);
+  const hoverOpen = (await geo()).open;
+  await page.mouse.click(tile.x, tile.y);
+  await wait(250);
+  const keptOpen = (await geo()).open;
+  await page.mouse.click(tile.x, tile.y);
+  await wait(250);
+  const closedAgain = !(await geo()).open;
+  await page.mouse.move(width - 40, 320);
+  await wait(600);
+  check(hoverOpen && keptOpen && closedAgain, `${label}: clicking Menu while it is open from hovering keeps it open; a second click closes it`);
   if (pin) {
     await page.mouse.move(40, 320);
     await wait(500);
