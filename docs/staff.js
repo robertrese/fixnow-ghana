@@ -201,6 +201,94 @@
   }
   $$("[data-sign-out]").forEach((button) => button.addEventListener("click", signOut));
 
+  // ---------- side menu (900 px and wider) ----------
+  // A slim 76 px rail by default, with the icons only (the counts become a small badge on the icon). It opens to the
+  // full menu over the page (the page never moves) when the mouse rests on it (150 ms) and closes when it leaves
+  // (300 ms); when keyboard focus enters and leaves it; and when the logo tile ("Menu") is tapped, for touch screens
+  // without hover. Escape or a tap outside closes it. "Keep menu open" pins the full menu; the choice is shared with
+  // the resident app's settings, and staff-boot.js applies it before the first paint.
+  const SETTINGS_KEY = "fixnow-gh-v3-settings";
+  (function setUpSideMenu() {
+    const menu = $("#staffTabs");
+    const toggle = $("#menuToggle");
+    const pin = $("#menuPin");
+    const wide = window.matchMedia ? window.matchMedia("(min-width: 900px)") : null;
+    const canHover = window.matchMedia ? window.matchMedia("(hover: hover)") : null;
+    let openTimer = 0;
+    let closeTimer = 0;
+    let pointerInside = false;
+    let tapped = false;
+    let lastPointerDown = 0;
+    let returningFocus = false;
+    const pinned = () => document.documentElement.classList.contains("menu-pinned");
+    const isOpen = () => menu.classList.contains("is-open");
+    function setOpen(open) {
+      clearTimeout(openTimer);
+      clearTimeout(closeTimer);
+      const opened = Boolean(open) && Boolean(wide && wide.matches) && !pinned();
+      menu.classList.toggle("is-open", opened);
+      toggle.setAttribute("aria-expanded", String(opened));
+      if (!opened) tapped = false;
+    }
+    function keyboardFocusInside() {
+      const active = document.activeElement;
+      if (!active || !menu.contains(active)) return false;
+      try { return active.matches(":focus-visible"); } catch (e) { return Date.now() - lastPointerDown > 600; }
+    }
+    const isMouse = (event) => event.pointerType === "mouse" || event.pointerType === "pen";
+    pin.setAttribute("aria-pressed", String(pinned()));
+    menu.addEventListener("pointerdown", () => { lastPointerDown = Date.now(); }, true);
+    menu.addEventListener("pointerenter", (event) => {
+      if (!isMouse(event) || !(canHover && canHover.matches)) return;
+      pointerInside = true;
+      clearTimeout(closeTimer);
+      if (!isOpen()) openTimer = setTimeout(() => setOpen(true), 150);
+    });
+    menu.addEventListener("pointerleave", (event) => {
+      if (!isMouse(event)) return;
+      pointerInside = false;
+      clearTimeout(openTimer);
+      if (tapped || keyboardFocusInside()) return;
+      closeTimer = setTimeout(() => setOpen(false), 300);
+    });
+    menu.addEventListener("focusin", () => {
+      if (returningFocus || !keyboardFocusInside()) return;
+      clearTimeout(closeTimer);
+      setOpen(true);
+    });
+    menu.addEventListener("focusout", (event) => {
+      if (event.relatedTarget && menu.contains(event.relatedTarget)) return;
+      if (pointerInside || tapped) return;
+      setOpen(false);
+    });
+    // Menu: if the menu is only open because the pointer or keyboard focus is on it, the click keeps it open rather than
+    // shutting it under the person's hand; a second click closes it.
+    toggle.addEventListener("click", () => { const open = !isOpen() || !tapped; setOpen(open); tapped = open; });
+    menu.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !isOpen()) return;
+      setOpen(false);
+      returningFocus = true;
+      toggle.focus();
+      returningFocus = false;
+    });
+    document.addEventListener("pointerdown", (event) => { if (tapped && !menu.contains(event.target)) setOpen(false); });
+    menu.addEventListener("click", (event) => { if (tapped && event.target.closest("[data-tab]")) setOpen(false); });
+    pin.addEventListener("click", () => {
+      const keep = !pinned();
+      document.documentElement.classList.toggle("menu-pinned", keep);
+      pin.setAttribute("aria-pressed", String(keep));
+      const saved = loadJson(SETTINGS_KEY, {});
+      saved.menuPinned = keep;
+      saveJson(SETTINGS_KEY, saved);
+      setOpen(pointerInside || keyboardFocusInside());
+      showToast(keep ? "The menu stays open" : "The menu folds to icons");
+    });
+    if (wide) {
+      const onWide = () => { if (!wide.matches) setOpen(false); };
+      if (wide.addEventListener) wide.addEventListener("change", onWide); else if (wide.addListener) wide.addListener(onWide);
+    }
+  })();
+
   // ---------- shell and tabs ----------
   // Line icons for the laptop side menu (the same 24 px line style as the resident app's menu). Hidden on phones.
   const TAB_ICONS = {
@@ -230,7 +318,7 @@
     $("#staffView").hidden = false;
     $("#topbarWho").textContent = user.name || user.username;
     $("#sideWho").innerHTML = "<b>" + esc(user.name || user.username) + "</b>" + esc(user.role || "Staff") + "<br />" + esc(user.agency || "No office set") + "<br />" + esc(user.district || user.region || "All areas");
-    $("#tabButtons").innerHTML = tabsForRole().map((tab) => '<button type="button" data-tab="' + tab.id + '"' + (tab.id === currentTab ? ' aria-current="page"' : "") + ">" + tabIcon(tab.id) + '<span class="s-tab-label">' + esc(tab.label) + "</span>" + (typeof tab.count === "number" ? '<span class="count">' + tab.count + '<span class="visually-hidden"> ' + (tab.id === "review" ? "waiting" : "cases") + "</span></span>" : "") + "</button>").join("");
+    $("#tabButtons").innerHTML = tabsForRole().map((tab) => '<button type="button" data-tab="' + tab.id + '"' + (tab.id === currentTab ? ' aria-current="page"' : "") + ">" + tabIcon(tab.id) + '<span class="s-tab-label">' + esc(tab.label) + "</span>" + (typeof tab.count === "number" ? ' <span class="count">' + tab.count + '<span class="visually-hidden"> ' + (tab.id === "review" ? "waiting" : "cases") + "</span></span>" : "") + "</button>").join("");
     $$("[data-tab]").forEach((button) => button.addEventListener("click", () => showTab(button.dataset.tab, true)));
   }
 

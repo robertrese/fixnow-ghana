@@ -7,7 +7,7 @@
 // Needs the local API and web server, and the demo seed (npm run qa:seed). Local demo data only.
 const path = require("path");
 const fs = require("fs");
-const { launchBrowser, contextOptions, localSettings, root, COLOR_SCHEME, RUN_FOLDER, THEME_LABEL, API } = require("./common");
+const { launchBrowser, contextOptions, localSettings, root, COLOR_SCHEME, RUN_FOLDER, THEME_LABEL, API, waitForStill } = require("./common");
 const out = path.join(root, "work/qa/screenshots/staff", RUN_FOLDER || "light");
 fs.mkdirSync(out, { recursive: true });
 const axeSource = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -42,6 +42,15 @@ const devices = [["phone", 390, 844], ["small", 320, 640], ["laptop", 1280, 800]
       const label = `${username} ${device}`;
       const check = async (screen, shot) => {
         await page.waitForTimeout(250);
+        // Laptop: clicking a section in the folded side menu leaves the mouse resting on it, which opens the menu. Scanning
+        // in the first moment of that opening measured the menu's text, already shown but still clipped by the narrow
+        // panel, against the page behind it (GitHub, December 2026). So the mouse moves off the menu and the scan waits
+        // until it has folded and nothing is moving. (The open menu is scanned on its own in side-menu-check.js.)
+        if (device === "laptop") {
+          await page.mouse.move(width - 4, height - 4);
+          await page.waitForFunction(() => { const m = document.querySelector("#staffTabs"); return !m || m.hidden || !m.classList.contains("is-open"); }, null, { timeout: 3000 }).catch(() => {});
+        }
+        await waitForStill(page);
         if (shot && device !== "small") {
           // Full-length screenshots: a full page is a fixed layer, so it is laid out in the normal flow just for the picture.
           const dialog = await page.evaluate(() => !document.querySelector("#dialogBackdrop").hidden);
@@ -202,7 +211,9 @@ const devices = [["phone", 390, 844], ["small", 320, 640], ["laptop", 1280, 800]
         localStorage.setItem("fixnow-gh-v3-responder-reports", JSON.stringify([{ id: "FN-OLD", contact: "old" }]));
         localStorage.setItem("fixnow-gh-v3-sync", JSON.stringify({ server: "x", token: "old-token", user: { id: 1 } }));
       });
-      await page.click(device === "laptop" ? ".s-side-head [data-sign-out]" : ".s-topbar [data-sign-out]");
+      // On a laptop the side menu is folded to icons; Sign out is in the full menu, opened with the logo tile ("Menu").
+      if (device === "laptop" && !(await page.isVisible(".s-side-foot [data-sign-out]"))) await page.click("#menuToggle");
+      await page.click(device === "laptop" ? ".s-side-foot [data-sign-out]" : ".s-topbar [data-sign-out]");
       if (await page.evaluate(() => !document.querySelector("#dialogBackdrop").hidden)) {
         if (!/not sent yet/.test(await page.textContent("#dialogBody"))) fail(`${label}: sign-out should warn about unsent updates`);
         await page.click("#dialogActions .btn-danger");

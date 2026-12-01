@@ -5,6 +5,8 @@
   var root = document.documentElement, query = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null, choice = "system", phoneDark = null, settings = {};
   try { settings = JSON.parse(localStorage.getItem("fixnow-gh-v3-settings") || "{}"); choice = settings.appearance || "system"; } catch (e) {}
   if (settings.largeText) root.classList.add("large-text-root");
+  // "Keep menu open" (laptops), shared with the resident app: set before the first paint, so the menu never jumps.
+  if (settings.menuPinned) root.classList.add("menu-pinned");
   function apply(printing) {
     var dark = !printing && (choice === "dark" || (choice === "system" && (phoneDark !== null ? phoneDark : !!query && query.matches)));
     root.setAttribute("data-theme", dark ? "dark" : "light");

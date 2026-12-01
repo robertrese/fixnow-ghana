@@ -12,7 +12,12 @@
     // with the phone's setting ("phone:dark" or "phone:light"), because older Android WebViews cannot report it.
     (function () {
       var root = document.documentElement, query = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null, choice = "system", phoneDark = null;
-      try { choice = JSON.parse(localStorage.getItem(new URLSearchParams(location.search).get("demo") === "1" ? "fixnow-gh-demo-v1-settings" : "fixnow-gh-v3-settings") || "{}").appearance || "system"; } catch (e) {}
+      try {
+        var saved = JSON.parse(localStorage.getItem(new URLSearchParams(location.search).get("demo") === "1" ? "fixnow-gh-demo-v1-settings" : "fixnow-gh-v3-settings") || "{}");
+        choice = saved.appearance || "system";
+        // "Keep menu open" (laptops): set before the first paint, so a pinned menu never jumps open after loading.
+        if (saved.menuPinned) root.classList.add("menu-pinned");
+      } catch (e) {}
       function apply(printing) {
         var dark = !printing && (choice === "dark" || (choice === "system" && (phoneDark !== null ? phoneDark : !!query && query.matches)));
         root.setAttribute("data-theme", dark ? "dark" : "light");
@@ -2838,6 +2843,41 @@ body[data-view="profile"] .content > .assist{grid-column:2;align-self:start}
 }
 @media (min-width: 881px) and (max-width: 1049px), (min-width: 1100px) and (max-width: 1399px){.home-shortcuts{grid-template-columns:repeat(2, minmax(0, 1fr))}
 }
+.rail-toggle, .rail-pin, .rail-logo-pinned{display:none}
+@media (min-width: 881px){.rail .brand{align-items:center}
+.rail .brand-text{min-width:0;white-space:nowrap}
+.rail .nav button span{white-space:nowrap}
+html.menu-pinned .rail-logo-pinned{display:block}
+.rail-pin{display:flex;align-items:center;flex:0 0 auto;width:100%;min-height:44px;padding:0 14px;border:1px solid rgba(253, 250, 241, .24);border-radius:999px;background:transparent;color:#dfe6e1;font-size:.875rem;font-weight:600;white-space:nowrap}
+.rail-pin .ico{flex:0 0 auto;width:18px;height:18px;margin-right:10px}
+.rail-pin[aria-pressed="true"]{border-color:rgba(253, 250, 241, .55);background:rgba(253, 250, 241, .12);color:#fffdf8}
+.rail-pin[aria-pressed="true"] .ico{fill:currentColor}
+html:not(.menu-pinned) .app{grid-template-columns:90px minmax(0, 1fr)}
+html:not(.menu-pinned) .app > .content{grid-column:2}
+html:not(.menu-pinned) .rail{position:fixed;left:14px;z-index:60;width:76px;margin:0;padding:22px 10px 14px;transition:width .2s ease, padding .2s ease, box-shadow .2s ease}
+html:not(.menu-pinned) .rail::before{margin:-22px -10px 4px}
+html:not(.menu-pinned) .rail .brand{height:64px;padding:4px 0 12px}
+html:not(.menu-pinned) .rail-toggle{display:block;flex:0 0 auto;width:56px;height:48px;padding:4px 8px;border:0;border-radius:14px;background:transparent}
+html:not(.menu-pinned) .rail-toggle .brand-mark{display:block;width:40px;height:40px}
+html:not(.menu-pinned) .rail:not(.is-open) .brand-text, html:not(.menu-pinned) .rail:not(.is-open) .nav button span, html:not(.menu-pinned) .rail:not(.is-open) .rail-call span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+html:not(.menu-pinned) .rail:not(.is-open) .rail-pin{visibility:hidden}
+html:not(.menu-pinned) .rail:not(.is-open) .nav button{position:relative;justify-content:center;padding:0}
+html:not(.menu-pinned) .rail:not(.is-open) .nav button .nav-icon{margin-right:0}
+html:not(.menu-pinned) .rail:not(.is-open) .nav button #openBadge:not([hidden]), html:not(.menu-pinned) .rail:not(.is-open) .nav button .nav-unread:not([hidden]){position:absolute;top:1px;right:2px;min-width:18px;padding:1px 5px;font-size:.6875rem;line-height:1.3}
+html:not(.menu-pinned) .rail:not(.is-open) .rail-danger{justify-items:center;padding:0;border:0;background:transparent}
+html:not(.menu-pinned) .rail:not(.is-open) .rail-danger b{display:none}
+html:not(.menu-pinned) .rail:not(.is-open) .rail-call{width:48px;height:48px;min-height:48px;padding:0;border-radius:50%}
+html:not(.menu-pinned) .rail:not(.is-open) .rail-call .ico{margin-right:0}
+html:not(.menu-pinned) .rail.is-open{width:244px;padding:22px 12px 14px;box-shadow:0 18px 48px rgba(13, 42, 34, .35)}
+html:not(.menu-pinned) .rail.is-open::before{margin:-22px -12px 4px}
+html:not(.menu-pinned) .rail.is-open .brand{padding:4px 6px 12px}
+html:not(.menu-pinned) .rail.is-open .rail-toggle{width:44px;padding:2px}
+}
+@media (min-width: 881px) and (hover: hover){.rail-pin:hover{background:rgba(253, 250, 241, .1)}
+html:not(.menu-pinned) .rail-toggle:hover{background:rgba(253, 250, 241, .1)}
+}
+@media (min-width: 881px) and (prefers-reduced-motion: reduce){html:not(.menu-pinned) .rail{transition:none}
+}
 @keyframes fn-view-in{from{opacity:0;transform:translateY(8px)}
 to{opacity:1;transform:none}
 }
@@ -3003,14 +3043,16 @@ body.map-unavailable [data-focus-public]{display:none}
   <a class="skip-link" href="#main">Skip to main content</a>
   <div class="demo-banner" id="demoBanner" role="note" hidden><b>Demo</b> with sample data. Nothing is sent.</div>
   <div class="app">
-    <aside class="rail">
+    <aside class="rail" id="appRail">
       <div class="brand">
-        <img class="brand-mark" src="icon.svg" alt="" />
-        <div>
+        <button class="rail-toggle" id="railToggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="appRail"><img class="brand-mark" src="icon.svg" alt="" /></button>
+        <img class="brand-mark rail-logo-pinned" src="icon.svg" alt="" />
+        <div class="brand-text">
           <b>FixNow Ghana</b>
           <span>Report it. Track it. Fix it.</span>
         </div>
       </div>
+      <button class="rail-pin" id="railPin" type="button" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg><span>Keep menu open</span></button>
 
       <nav class="nav" aria-label="Main navigation">
         <span class="nav-capsule" aria-hidden="true"><i></i></span>
@@ -4360,6 +4402,8 @@ body.map-unavailable [data-focus-public]{display:none}
       document.querySelector("#simpleModeBtn").setAttribute("aria-pressed", String(Boolean(settings.simpleMode)));
       document.querySelector("#fieldModeBtn").setAttribute("aria-pressed", String(Boolean(settings.fieldMode)));
       document.querySelector("#oneHandBtn").setAttribute("aria-pressed", String(Boolean(settings.oneHand)));
+      document.documentElement.classList.toggle("menu-pinned", Boolean(settings.menuPinned));
+      document.querySelector("#railPin").setAttribute("aria-pressed", String(Boolean(settings.menuPinned)));
       document.querySelector("#languageSelect").value = settings.language || "en";
       const appearance = settings.appearance === "light" || settings.appearance === "dark" ? settings.appearance : "system";
       document.querySelectorAll('input[name="appearance"]').forEach((radio) => { radio.checked = radio.value === appearance; });
@@ -7351,6 +7395,96 @@ body.map-unavailable [data-focus-public]{display:none}
       deferredInstall = null;
       document.querySelector("#installBtn").hidden = true;
     });
+
+    // Laptop side menu (881 px and wider): a slim 76 px rail by default, with the icons only. It opens to the full
+    // menu over the page (the page never moves) when the mouse rests on it (150 ms) and closes when it leaves (300 ms),
+    // so it does not flicker when the pointer just passes across; when keyboard focus enters it (Tab) and leaves it;
+    // and when the logo tile ("Menu") is tapped, for touch screens without hover. Escape or a tap outside closes it.
+    // "Keep menu open" pins the full menu (saved with the other settings), and the page then starts after it.
+    (function setUpRailMenu() {
+      const rail = document.querySelector("#appRail");
+      const toggle = document.querySelector("#railToggle");
+      const pin = document.querySelector("#railPin");
+      const wide = window.matchMedia ? window.matchMedia("(min-width: 881px)") : null;
+      const canHover = window.matchMedia ? window.matchMedia("(hover: hover)") : null;
+      let openTimer = 0;
+      let closeTimer = 0;
+      let pointerInside = false;
+      let tapped = false; // opened with the logo tile; stays open until it is tapped again, Escape, or a tap outside
+      let lastPointerDown = 0;
+      const pinned = () => document.documentElement.classList.contains("menu-pinned");
+      const isOpen = () => rail.classList.contains("is-open");
+      function setOpen(open) {
+        window.clearTimeout(openTimer);
+        window.clearTimeout(closeTimer);
+        const opened = Boolean(open) && Boolean(wide && wide.matches) && !pinned();
+        rail.classList.toggle("is-open", opened);
+        toggle.setAttribute("aria-expanded", String(opened));
+        if (!opened) tapped = false;
+      }
+      // Keyboard focus, not a click: only then does focus open the menu (a tap on an icon should just go there).
+      function keyboardFocusInside() {
+        const active = document.activeElement;
+        if (!active || !rail.contains(active)) return false;
+        try { return active.matches(":focus-visible"); } catch { return Date.now() - lastPointerDown > 600; }
+      }
+      const isMouse = (event) => event.pointerType === "mouse" || event.pointerType === "pen";
+      rail.addEventListener("pointerdown", () => { lastPointerDown = Date.now(); }, true);
+      rail.addEventListener("pointerenter", (event) => {
+        if (!isMouse(event) || !(canHover && canHover.matches)) return;
+        pointerInside = true;
+        window.clearTimeout(closeTimer);
+        if (!isOpen()) openTimer = window.setTimeout(() => setOpen(true), 150);
+      });
+      rail.addEventListener("pointerleave", (event) => {
+        if (!isMouse(event)) return;
+        pointerInside = false;
+        window.clearTimeout(openTimer);
+        if (tapped || keyboardFocusInside()) return;
+        closeTimer = window.setTimeout(() => setOpen(false), 300);
+      });
+      let returningFocus = false; // Escape hands focus back to the Menu button without opening the menu again
+      rail.addEventListener("focusin", () => {
+        if (returningFocus || !keyboardFocusInside()) return;
+        window.clearTimeout(closeTimer);
+        setOpen(true);
+      });
+      rail.addEventListener("focusout", (event) => {
+        if (event.relatedTarget && rail.contains(event.relatedTarget)) return;
+        if (pointerInside || tapped) return;
+        setOpen(false);
+      });
+      // Menu: opens a closed menu and keeps it open. If the menu is only open because the pointer or keyboard focus is
+      // on it, the click keeps it open rather than shutting it under the person's hand; a second click closes it.
+      toggle.addEventListener("click", () => {
+        const open = !isOpen() || !tapped;
+        setOpen(open);
+        tapped = open;
+      });
+      rail.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && isOpen()) {
+          setOpen(false);
+          returningFocus = true;
+          toggle.focus();
+          returningFocus = false;
+        }
+      });
+      document.addEventListener("pointerdown", (event) => { if (tapped && !rail.contains(event.target)) setOpen(false); });
+      // After choosing a page from a tapped-open menu, it closes again.
+      rail.addEventListener("click", (event) => { if (tapped && event.target.closest("[data-app-view], [data-open-notifications], [data-emergency-service]")) setOpen(false); });
+      pin.addEventListener("click", () => {
+        settings.menuPinned = !settings.menuPinned;
+        saveSettings();
+        applySettings();
+        // Unpinned with the mouse or keyboard still on the menu: it stays open until they leave it.
+        setOpen(pointerInside || keyboardFocusInside());
+        showToast(settings.menuPinned ? "The menu stays open" : "The menu folds to icons");
+      });
+      if (wide) {
+        const onWide = () => { if (!wide.matches) setOpen(false); };
+        if (wide.addEventListener) wide.addEventListener("change", onWide); else if (wide.addListener) wide.addListener(onWide);
+      }
+    })();
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("service-worker.js").catch(() => {});
