@@ -13,7 +13,9 @@
 //     the bottom bar. No page errors, no sideways scrolling, and (staff) no content security policy reports.
 // Needs the local web server and API (npm run start:web, npm run start:api, npm run qa:seed). --engine=webkit|firefox.
 const path = require("path");
-const { API, APP, ENGINE, launchBrowser } = require("./common");
+const fs = require("fs");
+const { API, APP, ENGINE, launchBrowser, waitForStill } = require("./common");
+const axeSource = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 
 const APP_URL = `${APP}?api=${encodeURIComponent(API)}`;
 const STAFF_URL = `${APP.replace("fixnow-ghana.html", "staff.html")}?api=${encodeURIComponent(API)}`;
@@ -42,9 +44,12 @@ function measure(page, menu, main, marker) {
 
 async function menuChecks(page, { label, width, menu, main, marker, toggle, pin, outsideSpot, kind }) {
   const geo = () => measure(page, menu, main, marker);
+  // Widths are measured only once the menu has stopped moving: on GitHub's slower machines a fixed wait sometimes
+  // landed at the end of the 200 ms fold, where the rail is still 81 px on its way to 76 px.
+  const settled = async () => { await waitForStill(page); return geo(); };
   await page.mouse.move(width - 40, 500);
-  await wait(900); // any earlier opening has finished folding (300 ms delay, 200 ms animation)
-  const folded = await geo();
+  await page.waitForFunction((sel) => !document.querySelector(sel).classList.contains("is-open"), menu, { timeout: 3000 }).catch(() => {});
+  const folded = await settled();
   check(folded.width === 76 && folded.left === 14 && !folded.open && folded.contentLeft === 110, `${label}: folded by default, a 76 px rail 14 px from the edge, the page from 110 px (${folded.width} px, page ${folded.contentLeft} px)`);
   // Passing quickly across does not open it; resting opens it over the page; leaving closes it.
   await page.mouse.move(40, 320);
@@ -56,7 +61,11 @@ async function menuChecks(page, { label, width, menu, main, marker, toggle, pin,
   await wait(60);
   const early = await geo();
   await wait(500);
-  const opened = await geo();
+  const opened = await settled();
+  // The open menu, once still, passes axe's WCAG 2.1 A/AA checks (contrast included).
+  await page.evaluate(axeSource);
+  const menuViolations = await page.evaluate(async (sel) => (await window.axe.run(document.querySelector(sel), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } })).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 2).join(", ")}`), menu);
+  check(menuViolations.length === 0, `${label}: the open menu has no WCAG violations ${menuViolations.join(" | ")}`);
   check(!early.open && opened.open && opened.width === 244 && opened.contentLeft === 110 && opened.markerLeft === folded.markerLeft && opened.shadow !== "none", `${label}: resting on it opens the 244 px menu after a short delay, over the page with a shadow; the page does not move`);
   // The rows stay where they were, so the row under the pointer is still the one the person was aiming at (WebKit
   // caught this: the pin, and in the staff area who is signed in and Sign out, used to push the rows down when it opened).
@@ -113,17 +122,18 @@ async function menuChecks(page, { label, width, menu, main, marker, toggle, pin,
     await page.click(pin);
     await page.mouse.move(width - 40, 320);
     await wait(500);
-    const pinned = await geo();
+    const pinned = await settled();
     const saved = await page.evaluate(() => { try { return JSON.parse(localStorage.getItem("fixnow-gh-v3-settings") || "{}").menuPinned; } catch (e) { return null; } });
     check(pinned.width === 244 && pinned.contentLeft === 278 && saved === true && await page.getAttribute(pin, "aria-pressed") === "true", `${label}: Keep menu open pins the full menu, saved with the settings, and the page starts after it (${pinned.contentLeft} px)`);
     await page.reload({ waitUntil: "load" });
     if (kind === "staff") await page.waitForSelector("#staffView:not([hidden]) h1");
     await wait(600);
-    check((await geo()).contentLeft === 278, `${label}: still pinned after reloading`);
+    check((await settled()).contentLeft === 278, `${label}: still pinned after reloading`);
     await page.click(pin);
     await page.mouse.move(width - 40, 320);
     await wait(600);
-    check((await geo()).width === 76 && (await geo()).contentLeft === 110, `${label}: unpinning folds it to the rail again`);
+    const unpinned = await settled();
+    check(unpinned.width === 76 && unpinned.contentLeft === 110, `${label}: unpinning folds it to the rail again`);
   }
 }
 
