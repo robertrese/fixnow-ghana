@@ -107,4 +107,7 @@ assert(/!canModerate\(actor\) && canonicalScopeLabel\(assignee\.agency\) !== can
 assert(/function overrideRoute\([^)]*\) \{[\s\S]{0,300}if \(!canModerate\(actor\)\) throw/.test(backend) && staff.includes('if (rec && canModerate()) actions.push({ label: "Choose a different office"'), "moving a case to a different office stays with moderators and admins");
 assert(staff.includes("function canAssign() { return canModerate() || isOfficeLead(); }"), "the staff area shows Assign and Reassign only to office leads, moderators and admins");
 
+// A taken username (checked first, and again if the database's unique rule refuses it) is a plain 409 message.
+assert(backend.includes('const usernameTaken = () => Object.assign(new Error("That username is already taken"), { statusCode: 409 });') && backend.includes('if (db.prepare("SELECT id FROM users WHERE username = ?").get(username)) throw usernameTaken();') && backend.includes("throw usernameTaken();\n    throw error;"), "a taken staff username gives a clear 409 message, never a server error");
+
 console.log("Staff area test passed");

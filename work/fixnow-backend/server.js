@@ -54,6 +54,8 @@ const SCRYPT_P = Number(process.env.SCRYPT_P || 1);
 const SCRYPT_KEYLEN = 64;
 const SCRYPT_MAXMEM = Number(process.env.SCRYPT_MAXMEM || 256 * 1024 * 1024);
 const PUBLIC_REPORT_LIMIT_PER_HOUR = Number(process.env.PUBLIC_REPORT_LIMIT_PER_HOUR || 5);
+// Requests per minute per network address for everything except sign-in (20) and new public reports (above).
+const API_RATE_LIMIT_PER_MINUTE = Number(process.env.API_RATE_LIMIT_PER_MINUTE || 180);
 const BOUNDARY_DIR = path.resolve(process.env.BOUNDARY_DIR || path.join(__dirname, "boundaries"));
 const BOUNDARY_METADATA = JSON.parse(fs.readFileSync(path.join(BOUNDARY_DIR, "boundary-dataset.json"), "utf8"));
 const BOUNDARY_FILE = path.join(BOUNDARY_DIR, BOUNDARY_METADATA.runtimeFile);
@@ -2251,29 +2253,38 @@ function insertUser(input) {
   if (!username) throw Object.assign(new Error("Username is required"), { statusCode: 400 });
   const passwordProblem = staffPasswordProblem(input.password);
   if (passwordProblem) throw Object.assign(new Error(passwordProblem), { statusCode: 400 });
+  // Usernames are unique (stored in lower case). A taken one is a plain 409, not a database error, whether it is
+  // caught here or, if two requests race, by the database's own unique rule below.
+  const usernameTaken = () => Object.assign(new Error("That username is already taken"), { statusCode: 409 });
+  if (db.prepare("SELECT id FROM users WHERE username = ?").get(username)) throw usernameTaken();
 
   const stamp = nowIso();
-  db.prepare(`
-    INSERT INTO users (
-      username, password_hash, role, name, phone, email, agency, region, district,
-      status, must_change_password, created_at, updated_at
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    username,
-    createPasswordHash(input.password),
-    sanitizeText(input.role || "Responder", 60),
-    sanitizeText(input.name || username, 120),
-    sanitizeText(input.phone || "", 40),
-    sanitizeText(input.email || "", 160),
-    sanitizeText(input.agency || "", 160),
-    sanitizeText(input.region || "", 80),
-    sanitizeText(input.district || "", 120),
-    sanitizeText(input.status || "active", 24),
-    toIntBool(input.mustChangePassword),
-    stamp,
-    stamp
-  );
+  try {
+    db.prepare(`
+      INSERT INTO users (
+        username, password_hash, role, name, phone, email, agency, region, district,
+        status, must_change_password, created_at, updated_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      username,
+      createPasswordHash(input.password),
+      sanitizeText(input.role || "Responder", 60),
+      sanitizeText(input.name || username, 120),
+      sanitizeText(input.phone || "", 40),
+      sanitizeText(input.email || "", 160),
+      sanitizeText(input.agency || "", 160),
+      sanitizeText(input.region || "", 80),
+      sanitizeText(input.district || "", 120),
+      sanitizeText(input.status || "active", 24),
+      toIntBool(input.mustChangePassword),
+      stamp,
+      stamp
+    );
+  } catch (error) {
+    if (/UNIQUE constraint failed: users\.username/.test(String(error && error.message))) throw usernameTaken();
+    throw error;
+  }
 
   return db.prepare("SELECT * FROM users WHERE username = ?").get(username);
 }
@@ -3883,7 +3894,7 @@ function checkRateLimit(req) {
   const pathname = String(req.url || "").split("?")[0].replace(/\/+$/, "") || "/";
   const isLogin = pathname === "/api/login";
   const isPublicReport = pathname === "/api/public/reports" && req.method === "POST";
-  const limit = isPublicReport ? PUBLIC_REPORT_LIMIT_PER_HOUR : (isLogin ? 20 : 180);
+  const limit = isPublicReport ? PUBLIC_REPORT_LIMIT_PER_HOUR : (isLogin ? 20 : API_RATE_LIMIT_PER_MINUTE);
   const windowMs = isPublicReport ? 60 * 60 * 1000 : 60_000;
   const bucketName = isPublicReport ? "public-report" : (isLogin ? "login" : "api");
   const key = `${ip}:${bucketName}`;
