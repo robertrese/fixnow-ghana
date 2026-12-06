@@ -1099,9 +1099,10 @@ html:not(.menu-pinned) .rail{transition:none}
    needs a second line, its measured height still keeps every view clear. */
 .demo-banner{position:fixed;top:0;right:0;left:0;z-index:80;display:block;padding:calc(5px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 5px calc(10px + env(safe-area-inset-left));background:#0d2a22;color:#fffdf8;font-size:.8125rem;font-weight:400;line-height:1.3;text-align:center;border-bottom:1px solid rgba(255,253,248,.3)}
 .demo-banner b{color:inherit;font-weight:700}
-/* Profile in the demo: Reset demo */
+/* Profile in the demo: Reset demo, and the link to the staff screenshots in the screen gallery */
 .profile-demo{display:grid}
 .profile-demo[hidden]{display:none}
+a.profile-action{text-decoration:none}
 html.demo-mode{scroll-padding-top:var(--demo-banner-h, 0px)}
 html.demo-mode body{padding-top:var(--demo-banner-h, 0px)}
 html.demo-mode body .welcome-screen, html.demo-mode body .modal-backdrop{top:var(--demo-banner-h, 0px)}
