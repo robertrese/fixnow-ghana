@@ -343,6 +343,35 @@ async function apiFailure(pathname, options = {}) {
     assert(responderLogin.user.agency === "Accra Metropolitan Assembly", "login should expose responder institution");
     assert(responderLogin.user.region === "Greater Accra" && responderLogin.user.district === "Accra Metropolitan", "login should expose responder geographic scope");
 
+    // An approved account starts with a temporary password marked "must change password": until the person chooses a
+    // new one, the server refuses everything except reading who they are, changing the password and signing out.
+    assert(responderLogin.user.mustChangePassword === true, "an approved account must be marked to change its temporary password");
+    const gatedReports = await apiFailure("/api/reports", { token: responderLogin.token });
+    assert(gatedReports.status === 403 && gatedReports.data.passwordChangeRequired === true, "an account that must change its password can do nothing else first");
+    const gatedSummary = await apiFailure("/api/staff/summary", { token: responderLogin.token });
+    assert(gatedSummary.status === 403 && gatedSummary.data.passwordChangeRequired === true, "the staff summary is also refused until the password is changed");
+    const gatedMe = await api("/api/me", { token: responderLogin.token });
+    assert(gatedMe.user.mustChangePassword === true, "the person can still see who they are signed in as");
+    const shortNewPassword = await apiFailure("/api/change-password", { method: "POST", token: responderLogin.token, body: { currentPassword: "StrongPass123!", newPassword: "Short-pass1" } });
+    assert(shortNewPassword.status === 400 && /12 characters/.test(shortNewPassword.data.error), "a new staff password must have at least 12 characters");
+    const samePassword = await apiFailure("/api/change-password", { method: "POST", token: responderLogin.token, body: { currentPassword: "StrongPass123!", newPassword: "StrongPass123!" } });
+    assert(samePassword.status === 400, "the new password must differ from the temporary one");
+    const wrongCurrent = await apiFailure("/api/change-password", { method: "POST", token: responderLogin.token, body: { currentPassword: "not-the-password", newPassword: "AccraNewPass!2026" } });
+    assert(wrongCurrent.status === 403, "changing a password needs the current password");
+    const otherResponderSession = await api("/api/login", { method: "POST", body: { username: "accra.response", password: "StrongPass123!" } });
+    const passwordChanged = await api("/api/change-password", { method: "POST", token: responderLogin.token, body: { currentPassword: "StrongPass123!", newPassword: "AccraNewPass!2026" } });
+    assert(passwordChanged.user.mustChangePassword === false, "changing the password clears the must-change mark");
+    const afterChangeReports = await api("/api/reports", { token: responderLogin.token });
+    assert(Array.isArray(afterChangeReports.reports), "after changing the password the same session works normally");
+    const otherSessionAfterChange = await apiFailure("/api/me", { token: otherResponderSession.token });
+    assert(otherSessionAfterChange.status === 401, "changing the password signs out the account's other sessions");
+    const oldPasswordLogin = await apiFailure("/api/login", { method: "POST", body: { username: "accra.response", password: "StrongPass123!" } });
+    assert(oldPasswordLogin.status === 401, "the temporary password stops working once it is changed");
+    const passwordAudit = await api("/api/audit", { token: adminLogin.token });
+    assert(passwordAudit.events.some((event) => event.action === "password_changed" && Number(event.entityId) === Number(responderLogin.user.id)), "a password change is recorded in the audit log");
+    const shortAccount = await apiFailure("/api/users", { method: "POST", token: adminLogin.token, body: { username: "short.password", password: "Elevenchars", role: "Utility Desk", name: "Short", agency: "Sample Water and Power Desk", region: "Greater Accra", district: "Accra Metropolitan" } });
+    assert(shortAccount.status === 400 && /12 characters/.test(shortAccount.data.error), "an admin cannot create a staff account with a password under 12 characters");
+
     const responderAdminConfig = await apiFailure("/api/admin/config", { token: responderLogin.token });
     assert(responderAdminConfig.status === 403, "ordinary responders must not manage platform configuration");
 
@@ -1033,7 +1062,7 @@ async function apiFailure(pathname, options = {}) {
 
     const moderatorLogin = await api("/api/login", {
       method: "POST",
-      body: { username: "moderator", password: "moderator123" }
+      body: { username: "moderator", password: "moderator-sample" }
     });
     assert(moderatorLogin.token, "moderator should log in");
 

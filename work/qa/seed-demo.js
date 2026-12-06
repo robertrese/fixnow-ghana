@@ -54,9 +54,9 @@ const reports = [
   const settings = localSettings();
   const admin = await call("/api/login", { method: "POST", body: { username: "admin", password: settings.adminPassword } });
   const desks = {
-    assembly: await call("/api/login", { method: "POST", body: { username: "assembly", password: "assembly123" } }),
-    nadmo: await call("/api/login", { method: "POST", body: { username: "nadmo", password: "nadmo123" } }),
-    utility: await call("/api/login", { method: "POST", body: { username: "utility", password: "utility123" } })
+    assembly: await call("/api/login", { method: "POST", body: { username: "assembly", password: "assembly-sample" } }),
+    nadmo: await call("/api/login", { method: "POST", body: { username: "nadmo", password: "nadmo-sample" } }),
+    utility: await call("/api/login", { method: "POST", body: { username: "utility", password: "utility-sample" } })
   };
   const reviewOnly = process.argv.includes("--review-only");
 

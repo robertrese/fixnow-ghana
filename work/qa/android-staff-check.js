@@ -49,7 +49,7 @@ const until = async (ev, expression, tries = 30) => { for (let i = 0; i < tries;
   await ev(`document.querySelector("#responderAccessBtn").click()`);
   check(await until(ev, `location.pathname.endsWith("/staff.html") && !!document.querySelector("#signInForm")`), "Verified staff access opens staff.html inside the app");
   check(await ev(`location.href.indexOf("/assets/") > 0 || location.host === "appassets.androidplatform.net"`), "staff.html is loaded from the app's own files");
-  await ev(`document.querySelector("#signInUsername").value = "assembly"; document.querySelector("#signInPassword").value = "assembly123"; document.querySelector("#signInForm").requestSubmit(); true`);
+  await ev(`document.querySelector("#signInUsername").value = "assembly"; document.querySelector("#signInPassword").value = "assembly-sample"; document.querySelector("#signInForm").requestSubmit(); true`);
   check(await until(ev, `!document.querySelector("#staffView").hidden && /Cases/.test(document.querySelector("#staffView h1")?.textContent || "")`), "staff sign-in works through the strict content security policy");
   await wait(800);
   shot("1-cases");
@@ -77,7 +77,7 @@ const until = async (ev, expression, tries = 30) => { for (let i = 0; i < tries;
   await until(ev, `document.readyState === "complete"`);
   await ev(`(() => { setView("profile"); document.querySelector("#responderAccessBtn").click(); return true; })()`);
   check(await until(ev, `location.pathname.endsWith("/staff.html") && !!document.querySelector("#signInForm") && getComputedStyle(document.body).backgroundColor !== "rgba(0, 0, 0, 0)"`), "offline, the staff page still opens with its styles");
-  await ev(`document.querySelector("#signInUsername").value = "assembly"; document.querySelector("#signInPassword").value = "assembly123"; document.querySelector("#signInForm").requestSubmit(); true`);
+  await ev(`document.querySelector("#signInUsername").value = "assembly"; document.querySelector("#signInPassword").value = "assembly-sample"; document.querySelector("#signInForm").requestSubmit(); true`);
   await wait(2500);
   // The emulator still reaches this PC's server through its host address (10.0.2.2) with Wi-Fi off, so whether the
   // server is reachable cannot be simulated here. Report what happened instead of passing or failing on it.

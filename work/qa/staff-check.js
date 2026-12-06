@@ -23,7 +23,7 @@ const NOT_MINE = {
   nadmo: ["Refuse not collected for two weeks", "Streetlights out along the junction"],
   utility: ["Refuse not collected for two weeks", "Blocked drain floods the road after rain"]
 };
-const roles = [["moderator", "moderator123"], ["assembly", "assembly123"], ["nadmo", "nadmo123"], ["utility", "utility123"], ["admin", null]];
+const roles = [["moderator", "moderator-sample"], ["assembly", "assembly-sample"], ["nadmo", "nadmo-sample"], ["utility", "utility-sample"], ["admin", null]];
 const devices = [["phone", 390, 844], ["small", 320, 640], ["laptop", 1280, 800]];
 
 (async () => {
@@ -238,6 +238,92 @@ const devices = [["phone", 390, 844], ["small", 320, 640], ["laptop", 1280, 800]
       if (errors.length) fail(`${label}: page errors ${errors.join("; ")}`);
       await context.close();
     }
+  }
+
+  // Change password. An account an admin creates has a temporary password marked "must change password": straight after
+  // signing in, the person sees only the Change password screen (no menu, nothing else) until they choose a new one of
+  // at least 12 characters. Afterwards Change password stays in the menu, and Cancel goes back.
+  const adminToken = (await (await fetch(`${API}/api/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "admin", password: localSettings().adminPassword }) })).json()).token;
+  for (const [device, width, height] of devices) {
+    const username = `qa.password.${device}.${Date.now().toString(36)}`;
+    const temporary = `Temporary-${Date.now().toString(36)}`;
+    const created = await fetch(`${API}/api/users`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` }, body: JSON.stringify({ username, password: temporary, role: "Utility Desk", name: "QA Password Desk", agency: "Sample Water and Power Desk", region: "Greater Accra", district: "Accra Metropolitan", mustChangePassword: true }) });
+    if (!created.ok) { fail(`password ${device}: could not create the test account (${created.status})`); continue; }
+    const context = await browser.newContext(contextOptions(width, height));
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      window.__cspViolations = [];
+      document.addEventListener("securitypolicyviolation", (event) => window.__cspViolations.push(event.violatedDirective + " " + (event.blockedURI || "inline")));
+    });
+    const label = `password ${device}`;
+    const scan = async (screen, shot) => {
+      await waitForStill(page);
+      if (shot && device !== "small") {
+        // As above: in WebKit, Playwright's screenshot inserts a style of its own, so reports made during it are set aside.
+        const before = await page.evaluate(() => window.__cspViolations.length);
+        await page.screenshot({ path: path.join(out, `password-${device}-${shot}.png`), fullPage: true });
+        await page.evaluate((count) => { window.__cspViolations.length = count; }, before);
+      }
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      if (scrollWidth > width) fail(`${label}, ${screen}: page is ${scrollWidth}px wide`);
+      const small = await page.evaluate(() => [...document.querySelectorAll("button, a.btn, input")].filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden").filter((el) => el.getBoundingClientRect().height < 44).map((el) => (el.textContent || el.id).trim().slice(0, 30)));
+      if (small.length) fail(`${label}, ${screen}: targets under 44 px: ${small.join(", ")}`);
+      if (device !== "small") {
+        await page.evaluate(axeSource);
+        const violations = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } })).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 2).join(", ")}`));
+        if (violations.length) fail(`${label}, ${screen}: ${violations.join(" | ")}`);
+      }
+    };
+    await page.goto(STAFF_URL, { waitUntil: "load" });
+    await page.fill("#signInUsername", username);
+    await page.fill("#signInPassword", temporary);
+    await page.click("#signInForm button[type=submit]");
+    await page.waitForSelector("#passwordView:not([hidden])");
+    const forced = await page.evaluate(() => ({
+      focused: document.activeElement && document.activeElement.id,
+      menu: !document.querySelector("#staffTabs").hidden, topbar: !document.querySelector("#staffTopbar").hidden,
+      view: !document.querySelector("#staffView").hidden, cancel: !document.querySelector("#passwordCancel").hidden,
+      signOut: !document.querySelector("#passwordSignOut").hidden
+    }));
+    if (forced.focused !== "passwordTitle" || forced.menu || forced.topbar || forced.view || forced.cancel || !forced.signOut) fail(`${label}: a temporary password should show only the Change password screen, focused, with Sign out and no Cancel (${JSON.stringify(forced)})`);
+    await scan("must change password", "1-forced");
+    await page.fill("#currentPassword", temporary);
+    await page.fill("#newPassword", "Too-short-1");
+    await page.fill("#repeatPassword", "Too-short-1");
+    await page.click("#passwordForm button[type=submit]");
+    if (!/at least 12 characters/.test(await page.textContent("#passwordStatus")) || await page.evaluate(() => document.activeElement.id) !== "newPassword") fail(`${label}: a password under 12 characters should be refused, with focus on New password`);
+    await page.fill("#newPassword", "Kente-river-lantern-7");
+    await page.fill("#repeatPassword", "Kente-river-lantern-8");
+    await page.click("#passwordForm button[type=submit]");
+    if (!/not the same/.test(await page.textContent("#passwordStatus"))) fail(`${label}: two different new passwords should be refused`);
+    await page.fill("#repeatPassword", "Kente-river-lantern-7");
+    await page.click("#passwordForm button[type=submit]");
+    await page.waitForSelector("#staffView:not([hidden]) h1", { timeout: 8000 }).catch(() => fail(`${label}: after saving a new password the staff area should open`));
+    if (!/password is changed/.test(await page.textContent("#toast"))) fail(`${label}: saving should say the password is changed`);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("fixnow-gh-v3-staff") || "{}"));
+    if (!stored.user || stored.user.mustChangePassword) fail(`${label}: the saved session should no longer ask for a new password`);
+    // From the menu: the key button in the phone top bar, the full button in the laptop side menu.
+    if (device === "laptop") { if (!(await page.isVisible(".s-side-foot [data-change-password]"))) await page.click("#menuToggle"); await page.click(".s-side-foot [data-change-password]"); }
+    else await page.click(".s-topbar [data-change-password]");
+    await page.waitForSelector("#passwordView:not([hidden])");
+    const fromMenu = await page.evaluate(() => ({ focused: document.activeElement && document.activeElement.id, cancel: !document.querySelector("#passwordCancel").hidden, signOut: !document.querySelector("#passwordSignOut").hidden, menu: !document.querySelector("#staffTabs").hidden }));
+    if (fromMenu.focused !== "passwordTitle" || !fromMenu.cancel || fromMenu.signOut || !fromMenu.menu) fail(`${label}: Change password from the menu should keep the menu and offer Cancel (${JSON.stringify(fromMenu)})`);
+    if (device === "laptop") await page.mouse.move(width - 4, height - 4);
+    await scan("change password", "2-from-menu");
+    await page.fill("#currentPassword", "not-my-password");
+    await page.fill("#newPassword", "Another-good-password-9");
+    await page.fill("#repeatPassword", "Another-good-password-9");
+    await page.click("#passwordForm button[type=submit]");
+    await page.waitForFunction(() => /not right/.test(document.querySelector("#passwordStatus").textContent), null, { timeout: 5000 }).catch(() => fail(`${label}: a wrong current password should be refused plainly`));
+    await page.click("#passwordCancel");
+    await page.waitForSelector("#staffView:not([hidden]) h1");
+    if (await page.isVisible("#passwordView")) fail(`${label}: Cancel should go back`);
+    const csp = await page.evaluate(() => window.__cspViolations);
+    if (csp.length) fail(`${label}: content security policy blocked ${[...new Set(csp)].join(", ")}`);
+    if (errors.length) fail(`${label}: page errors ${errors.join("; ")}`);
+    await context.close();
   }
   await browser.close();
   console.log(failures ? `${failures} staff check(s) failed${THEME_LABEL}` : `Staff area: every role, phone, 320 px and laptop, 0 WCAG violations, no sideways scrolling, 44 px targets, private details only on case pages${THEME_LABEL}.`);

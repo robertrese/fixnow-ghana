@@ -44,10 +44,10 @@ Health check:
 On first database creation:
 
 - `admin` / `ChangeMeAdmin!2026`
-- `assembly` / `assembly123`
-- `nadmo` / `nadmo123`
-- `utility` / `utility123`
-- `moderator` / `moderator123`
+- `assembly` / `assembly-sample`
+- `nadmo` / `nadmo-sample`
+- `utility` / `utility-sample`
+- `moderator` / `moderator-sample`
 
 For real production, set:
 
