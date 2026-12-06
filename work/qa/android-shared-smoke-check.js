@@ -63,8 +63,14 @@ const serverOff = () => { try { adb("reverse", "--remove", "tcp:4180"); } catch 
     if (!document.querySelector("#modalBackdrop").hidden) { closeModal(); await pause(300); }
     const consent = document.querySelector("#caseConsent"); if (!consent.checked) consent.click();
     document.querySelector('[data-wizard-step="6"] button[type="submit"]').click();
-    await pause(3500);
-    const title2 = document.querySelector("#modalBackdrop").hidden ? "" : document.querySelector("#modalTitle").textContent;
+    // Wait for the confirmation screen ("Report submitted" or "Saved and waiting to send") instead of a fixed time:
+    // the first report after a fresh boot can take longer than a few seconds. Gives up after 15 seconds.
+    const shownTitle = () => document.querySelector("#modalBackdrop").hidden ? "" : document.querySelector("#modalTitle").textContent;
+    let title2 = "";
+    for (const started = Date.now(); Date.now() - started < 15000; await pause(250)) {
+      title2 = shownTitle();
+      if (title2 === "Report submitted" || title2 === "Saved and waiting to send") break;
+    }
     return { step2, result: title2 };
   })()`);
 
