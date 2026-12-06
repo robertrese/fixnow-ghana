@@ -276,7 +276,7 @@ function screen(id, group, label, note) { if (!screens.some((s) => s.id === id))
   <button type="button" data-toggle="light" aria-pressed="true">Light</button>
   <button type="button" data-toggle="dark" aria-pressed="true">Dark</button>
 </div>
-${groups.map((group) => `<h2>${group}</h2>
+${groups.map((group) => `<h2 id="${group.toLowerCase()}">${group}</h2>
 ${screens.filter((s) => s.group === group).map((s) => `<section class="screen" aria-label="${esc(s.label)}"><h3>${esc(s.label)}</h3>${s.note ? `<p>${esc(s.note)}</p>` : "<p></p>"}<div class="row">
 ${variants.filter(([key]) => shots[s.id] && shots[s.id][key]).map(([key, caption]) => `<figure class="${key.split("-")[1]} ${key.split("-")[0]}"><img src="img/${shots[s.id][key]}" alt="${esc(s.label)}, ${caption.toLowerCase()} (demo data)" loading="lazy" /><figcaption>${caption}</figcaption></figure>`).join("\n")}
 </div></section>`).join("\n")}`).join("\n")}

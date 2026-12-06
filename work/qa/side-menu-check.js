@@ -60,13 +60,18 @@ async function menuChecks(page, { label, width, menu, main, marker, toggle, pin,
   await page.mouse.move(40, 320);
   await wait(60);
   const early = await geo();
-  await wait(500);
+  // Wait for the menu to finish opening (the 150 ms hover delay, then the 200 ms widening) instead of a fixed wait:
+  // on GitHub's slower WebKit machines 500 ms was sometimes not enough. Up to 3 s, then measure once still.
+  await page.waitForFunction((sel) => {
+    const m = document.querySelector(sel);
+    return m.classList.contains("is-open") && Math.round(m.getBoundingClientRect().width) === 244;
+  }, menu, { timeout: 3000 }).catch(() => {});
   const opened = await settled();
   // The open menu, once still, passes axe's WCAG 2.1 A/AA checks (contrast included).
   await page.evaluate(axeSource);
   const menuViolations = await page.evaluate(async (sel) => (await window.axe.run(document.querySelector(sel), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } })).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 2).join(", ")}`), menu);
   check(menuViolations.length === 0, `${label}: the open menu has no WCAG violations ${menuViolations.join(" | ")}`);
-  check(!early.open && opened.open && opened.width === 244 && opened.contentLeft === 110 && opened.markerLeft === folded.markerLeft && opened.shadow !== "none", `${label}: resting on it opens the 244 px menu after a short delay, over the page with a shadow; the page does not move`);
+  check(!early.open && opened.open && opened.width === 244 && opened.contentLeft === 110 && opened.markerLeft === folded.markerLeft && opened.shadow !== "none", `${label}: resting on it opens the 244 px menu after a short delay, over the page with a shadow; the page does not move (open after 60 ms: ${early.open}; then open: ${opened.open}, ${opened.width} px, page ${opened.contentLeft} px, marker ${folded.markerLeft} then ${opened.markerLeft} px)`);
   // The rows stay where they were, so the row under the pointer is still the one the person was aiming at (WebKit
   // caught this: the pin, and in the staff area who is signed in and Sign out, used to push the rows down when it opened).
   check(folded.rowTops.length > 0 && opened.rowTops === folded.rowTops, `${label}: opening it does not move the menu rows (${folded.rowTops} then ${opened.rowTops})`);

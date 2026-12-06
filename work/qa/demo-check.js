@@ -119,6 +119,22 @@ const server = http.createServer((req, res) => {
     await page.waitForURL(/screens\//);
     await page.waitForTimeout(800);
     check(await page.evaluate(() => document.images.length > 100 && [...document.images].slice(0, 8).every((i) => !i.complete || i.naturalWidth > 0)), `${scheme}: the screen gallery opens at /screens/ with its images`);
+    const staffSectionOnTop = () => page.evaluate(() => location.hash === "#staff" && Math.abs(document.querySelector("#staff").getBoundingClientRect().top) < 60);
+    check(await staffSectionOnTop(), `${scheme}: staff access opens the gallery at its Staff section`);
+
+    // The demo's Profile shows the staff area as screenshots: a clearly labelled link, never a sign-in.
+    await page.goto(base + "fixnow-ghana.html", { waitUntil: "load" });
+    await page.evaluate(() => setView("profile"));
+    await page.waitForTimeout(500);
+    await page.evaluate(() => document.querySelector("#demoStaffScreensLink").scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(300);
+    check(await page.isVisible("#demoStaffScreensLink") && /See the staff area \(screenshots\)/.test(await page.textContent("#demoStaffScreensLink")), `${scheme}: Profile shows "See the staff area (screenshots)" in the demo`);
+    await shot("5b-profile-staff-link"); await axe("profile with the staff screenshots link");
+    await page.click("#demoStaffScreensLink");
+    await page.waitForURL(/screens\/#staff$/);
+    await page.waitForTimeout(800);
+    check(await staffSectionOnTop(), `${scheme}: the Profile link opens the gallery at its Staff section`);
+    await shot("5c-gallery-staff");
 
     await page.goto(base + "staff.html", { waitUntil: "load" });
     check(/no staff accounts/.test(await page.textContent("#signInStatus")), `${scheme}: the staff page says the demo has no staff accounts`);
