@@ -890,6 +890,33 @@ async function apiFailure(pathname, options = {}) {
     assert(acceptedRetry.report.operations.assignmentHistory.filter((entry) => entry.action === "accepted").length === 1, "field-action retries must not duplicate assignment history");
     const assignedQueue = await api("/api/reports?queue=assigned", { token: responderLogin.token });
     assert(assignedQueue.reports.some((report) => report.id === publicSubmission.reference), "the assigned queue should contain cases assigned to the authenticated responder");
+
+    // Office lead: assigns and reassigns its own office's cases, only to staff of the same office and area, and cannot
+    // move a case to another office. Role names that merely contain "supervisor" and similar words no longer assign.
+    const makeStaff = (username, role, agency, district) => api("/api/users", { method: "POST", token: adminLogin.token, body: { username, password: "LeadTestPass!2026", role, name: username, agency, region: "Greater Accra", district, mustChangePassword: false } });
+    const leadAccount = await makeStaff("accra.lead", "Office lead", "Accra Metropolitan Assembly", "Accra Metropolitan");
+    const otherOfficeAccount = await makeStaff("accra.power", "Utility Desk", "Sample Water and Power Desk", "Accra Metropolitan");
+    const otherAreaAccount = await makeStaff("tema.assembly", "District Assembly", "Accra Metropolitan Assembly", "Tema Metropolitan");
+    await makeStaff("accra.supervisor", "Duty Supervisor", "Accra Metropolitan Assembly", "Accra Metropolitan");
+    const leadLogin = await api("/api/login", { method: "POST", body: { username: "accra.lead", password: "LeadTestPass!2026" } });
+    const supervisorLogin = await api("/api/login", { method: "POST", body: { username: "accra.supervisor", password: "LeadTestPass!2026" } });
+    assert(leadLogin.user.role === "Office lead", "an admin can create an Office lead account");
+    assert((await api(`/api/reports/${publicSubmission.reference}/case`, { token: leadLogin.token })).report.id === publicSubmission.reference, "an office lead sees its own office's cases");
+    const leadPeople = (await api(`/api/responders?reportId=${encodeURIComponent(publicSubmission.reference)}`, { token: leadLogin.token })).responders.map((person) => person.id);
+    assert(leadPeople.includes(invitedUser.user.id) && !leadPeople.includes(otherOfficeAccount.user.id) && !leadPeople.includes(otherAreaAccount.user.id), "an office lead is offered only staff of its own office whose area covers the case");
+    const leadField = (token, targetUserId) => ({ method: "POST", token, body: { action: "reassign", actionKey: crypto.randomUUID(), targetUserId, publicUpdate: "The case has a new responder." } });
+    const leadReassigned = await api(`/api/reports/${publicSubmission.reference}/field-action`, leadField(leadLogin.token, invitedUser.user.id));
+    assert(leadReassigned.report.operations.assignment.assignee.id === invitedUser.user.id, "an office lead can reassign a case to staff of the same office and area");
+    assert((await apiFailure(`/api/reports/${publicSubmission.reference}/field-action`, leadField(leadLogin.token, otherOfficeAccount.user.id))).status === 403, "an office lead cannot assign a case to another office");
+    assert((await apiFailure(`/api/reports/${publicSubmission.reference}/field-action`, leadField(leadLogin.token, otherAreaAccount.user.id))).status === 400, "an office lead cannot assign a case to staff outside the case's area");
+    assert((await apiFailure(`/api/reports/${publicSubmission.reference}/field-action`, leadField(responderLogin.token, responderLogin.user.id))).status === 403, "a responder who is not an office lead cannot assign cases");
+    assert((await apiFailure(`/api/reports/${publicSubmission.reference}/field-action`, leadField(supervisorLogin.token, responderLogin.user.id))).status === 403, "a role that only contains the word supervisor cannot assign cases");
+    const leadOverride = await apiFailure(`/api/reports/${publicSubmission.reference}/routing/override`, { method: "POST", token: leadLogin.token, body: { agencyId: backupAgency.item.id, reason: "Trying to move the case." } });
+    assert(leadOverride.status === 403, "an office lead cannot move a case to a different office");
+    const leadBack = await api(`/api/reports/${publicSubmission.reference}/field-action`, leadField(leadLogin.token, responderLogin.user.id));
+    assert(leadBack.report.operations.assignment.assignee.id === responderLogin.user.id, "an office lead can reassign the case back");
+    const leadAudit = (await api("/api/audit", { token: adminLogin.token })).events.filter((event) => event.action === "report_reassign" && event.entityId === publicSubmission.reference && Number(event.actorUserId) === Number(leadLogin.user.id));
+    assert(leadAudit.length === 2, "every reassignment by an office lead is audited");
     const invalidTransition = await apiFailure(`/api/reports/${publicSubmission.reference}`, {
       method: "PATCH",
       token: responderLogin.token,

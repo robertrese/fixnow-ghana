@@ -764,9 +764,17 @@ function reportVisibleToActor(actor, row) {
   return Boolean(office && actor.agency && canonicalScopeLabel(office) === canonicalScopeLabel(actor.agency));
 }
 
+// Office leads assign and reassign their own office's cases, only to active staff of the same office whose area covers
+// the case (checked in responderFieldAction and listAssignableResponders). Moving a case to another office is not
+// theirs: routing overrides stay with moderators and admins.
+const OFFICE_LEAD_ROLE = "office lead";
+
+function isOfficeLead(actor) {
+  return normalizeRole(actor && actor.role) === OFFICE_LEAD_ROLE;
+}
+
 function canAssignCases(actor) {
-  if (canModerate(actor)) return true;
-  return /lead|coordinator|supervisor|manager/i.test(String(actor?.role || ""));
+  return canModerate(actor) || isOfficeLead(actor);
 }
 
 function canActOnAssignedReport(actor, row) {
@@ -3120,11 +3128,11 @@ function responderFieldAction(reportId, body, actor, req) {
     assignmentAction = "accepted";
     if (row.status === "Open" || row.status === "Reopened") nextStatus = "Acknowledged";
   } else if (action === "assign" || action === "reassign") {
-    if (!canAssignCases(actor)) throw Object.assign(new Error("A lead, supervisor, moderator, or administrator role is required to assign cases"), { statusCode: 403 });
+    if (!canAssignCases(actor)) throw Object.assign(new Error("Only an office lead, a moderator or an admin can assign cases"), { statusCode: 403 });
     assignee = db.prepare("SELECT * FROM users WHERE id = ? AND status = 'active'").get(targetUserId);
     if (!assignee || !reportInActorScope(assignee, row)) throw Object.assign(new Error("The selected responder is not active in this case scope"), { statusCode: 400 });
     if (!canModerate(actor) && canonicalScopeLabel(assignee.agency) !== canonicalScopeLabel(actor.agency)) {
-      throw Object.assign(new Error("Case leads may assign only within their institution"), { statusCode: 403 });
+      throw Object.assign(new Error("Office leads can assign cases only to staff of their own office"), { statusCode: 403 });
     }
     assignmentAction = row.assignment_user_id ? "reassigned" : "assigned";
   } else {
@@ -3425,7 +3433,7 @@ function routingState(reportId) {
 function overrideRoute(reportId, body, actor, req) {
   const report = db.prepare("SELECT * FROM reports WHERE id = ?").get(reportId);
   if (!report) throw Object.assign(new Error("Report not found"), { statusCode: 404 });
-  if (!reportVisibleToActor(actor, report) || !canAssignCases(actor)) throw Object.assign(new Error("A scoped case lead or administrator is required"), { statusCode: 403 });
+  if (!canModerate(actor)) throw Object.assign(new Error("Only moderators and admins can move a case to a different office"), { statusCode: 403 });
   const current = db.prepare("SELECT * FROM routing_recommendations WHERE report_id = ? ORDER BY created_at DESC LIMIT 1").get(reportId);
   const agencyId = sanitizeText(body.agencyId, 80);
   const reason = sanitizeText(body.reason, 1000);

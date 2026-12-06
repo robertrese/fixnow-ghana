@@ -1,4 +1,4 @@
-const CACHE_NAME = "fixnow-ghana-static-v67";
+const CACHE_NAME = "fixnow-ghana-static-v68";
 const ASSETS = [
   "./fixnow-ghana.html",
   "./emergency-contacts.js",

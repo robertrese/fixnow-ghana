@@ -99,4 +99,12 @@ assert(staff.includes("const PASSWORD_MIN_LENGTH = 12;") && staff.includes("if (
 assert(staff.includes('if (password.length < 12) { $("#userPassword").focus(); throw new Error("Use at least 12 characters for the temporary password."); }'), "an admin creating an account also uses 12 characters");
 assert(!/style=/.test(staffHtml) && !/<script>/.test(staffHtml), "the Change password screen keeps the strict content security policy (no inline styles or scripts)");
 
+// Office lead: the one role besides moderators and admins that assigns cases, only within its own office and area.
+assert(/const ROLES = \[[^\]]*"Office lead"[^\]]*\];/.test(staff), "admins can choose the Office lead role");
+assert(backend.includes('const OFFICE_LEAD_ROLE = "office lead";') && /function canAssignCases\(actor\) \{\s*return canModerate\(actor\) \|\| isOfficeLead\(actor\);\s*\}/.test(backend), "only office leads, moderators and admins can assign cases");
+assert(!/coordinator|supervisor/i.test(backend) && !/coordinator|supervisor|manager/i.test(staff), "the assign rule names only roles that exist (no coordinator, supervisor or manager)");
+assert(/!canModerate\(actor\) && canonicalScopeLabel\(assignee\.agency\) !== canonicalScopeLabel\(actor\.agency\)/.test(backend) && /canModerate\(actor\) \|\| canonicalScopeLabel\(candidate\.agency\) === canonicalScopeLabel\(actor\.agency\)/.test(backend), "an office lead assigns and is offered only staff of its own office");
+assert(/function overrideRoute\([^)]*\) \{[\s\S]{0,300}if \(!canModerate\(actor\)\) throw/.test(backend) && staff.includes('if (rec && canModerate()) actions.push({ label: "Choose a different office"'), "moving a case to a different office stays with moderators and admins");
+assert(staff.includes("function canAssign() { return canModerate() || isOfficeLead(); }"), "the staff area shows Assign and Reassign only to office leads, moderators and admins");
+
 console.log("Staff area test passed");

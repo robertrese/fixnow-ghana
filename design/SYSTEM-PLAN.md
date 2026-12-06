@@ -41,10 +41,10 @@ The server knows two kinds of people: residents, who need no account, and staff,
 A staff account has a role, an office (called "agency" in the code), and for office staff a region and an MMDA
 (district). The role decides what someone can do; the office and area decide which reports they can see.
 
-The staff area offers six roles when an admin creates an account (`ROLES` in `outputs/staff.js`): Moderator, District
-Assembly, Disaster Response Desk, Utility Desk, Field Responder and Admin. The server treats "Admin" and "Moderator" as
-special (`isAdmin`, `canModerate` in `work/fixnow-backend/server.js`); every other active account is an office
-responder.
+The staff area offers seven roles when an admin creates an account (`ROLES` in `outputs/staff.js`): Moderator, District
+Assembly, Disaster Response Desk, Utility Desk, Field Responder, Office lead and Admin. The server treats "Admin" and
+"Moderator" as special (`isAdmin`, `canModerate` in `work/fixnow-backend/server.js`), and "Office lead" can also
+assign its own office's cases (`isOfficeLead`, `canAssignCases`); every other active account is an office responder.
 
 ### Resident (no account)
 
@@ -93,6 +93,16 @@ responder.
   internal note, escalate with a reason, and upload evidence photos (which a moderator then reviews).
 - **Can never see:** reports outside their area or not routed to their office, contact details of cases not assigned
   to them, the review queue, routing rules, staff accounts or the audit log.
+
+### Office lead
+
+- **Sign-in and what they see:** the same as an office responder of their office: only their own office's cases in
+  their own region and MMDA.
+- **Can do:** everything an office responder can, plus **assign and reassign** their office's cases, but only to active
+  staff of the same office whose area covers the case. The Assign dialog lists only those people, and the server
+  refuses anyone else. Every assignment and reassignment is recorded in the audit log (`report_assign`,
+  `report_reassign`).
+- **Cannot:** move a case to a different office (a routing override). That stays with moderators and admins.
 
 ### Admin
 
@@ -154,7 +164,7 @@ support).
 ### Staff area (`outputs/staff.html`): moderators, office responders and admins
 
 Each staff member sees only the tabs their role allows (`tabsForRole` in `staff.js`): moderators and admins see
-**Review** and **Cases**; office responders see **Cases** only; admins also see **Routing**, **Staff** and
+**Review** and **Cases**; office responders and office leads see **Cases** only; admins also see **Routing**, **Staff** and
 **Audit log**. From 1100 px wide, the list and the chosen report sit side by side; on smaller screens a report opens on
 its own page.
 
@@ -407,9 +417,6 @@ Honest list, from the code and the project notes:
   existing account. Changing a password needs the current one.
 - **Joining as staff:** admins can create invitation codes, but there is no screen to accept one. Offices can ask to
   join through the server (`/api/onboarding/request`), but no screen sends or reviews those requests.
-- **Assigning cases:** the server lets only moderators, admins and roles named lead, coordinator, supervisor or
-  manager assign cases. None of the six roles the staff area offers has such a name, so in practice only moderators
-  and admins can assign.
 - **Managing offices:** an admin adds or edits offices and settings in a basic dialog that takes settings as JSON.
   There is no proper office management screen, and no way to delete an office (only to make it inactive).
 - **Emergency numbers:** they come from `outputs/emergency-contacts.js`. The server can update them, but there is no
