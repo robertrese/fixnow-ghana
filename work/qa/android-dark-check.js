@@ -91,7 +91,7 @@ const until = async (ev, expression, tries = 30) => { for (let i = 0; i < tries;
   await until(ev, `!!document.querySelector("#signInForm")`);
   await ev(axeSource + "; true");
   await contrast("15-staff-sign-in");
-  await run(`document.querySelector("#signInUsername").value = "nadmo"; document.querySelector("#signInPassword").value = "nadmo123"; document.querySelector("#signInForm").requestSubmit()`);
+  await run(`document.querySelector("#signInUsername").value = "nadmo"; document.querySelector("#signInPassword").value = "nadmo-sample"; document.querySelector("#signInForm").requestSubmit()`);
   await until(ev, `!document.querySelector("#staffView").hidden && !!document.querySelector("#staffView h1")`);
   await contrast("16-staff-cases");
   await run(`document.querySelector("[data-open]") && document.querySelector("[data-open]").click()`);

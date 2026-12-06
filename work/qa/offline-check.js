@@ -373,7 +373,7 @@ async function entryPoints(browser, { label, base, first, servers, assets, entri
           check(proxy.reportPosts.length >= 2 && proxy.reportPosts.every((p) => p.submissionKey === first.submissionKey && p.reference === first.reference) && acknowledged.length >= 1 && acknowledged.every((p) => p.alreadySubmitted) && first.reference === state.id, `normal: every retry used the same submission and the server answered with the same report (${proxy.reportPosts.length} sends, all ${first.reference}; acknowledged as already submitted: ${acknowledged.map((p) => p.alreadySubmitted).join(", ")})`);
 
           // The server holds exactly one such report, with its photo.
-          const login = await (await fetch(`${API}/api/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "moderator", password: "moderator123" }) })).json();
+          const login = await (await fetch(`${API}/api/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "moderator", password: "moderator-sample" }) })).json();
           const list = await (await fetch(`${API}/api/reports`, { headers: { Authorization: `Bearer ${login.token}` } })).json();
           const matches = (list.reports || []).filter((r) => r.title === title);
           const photoCount = matches[0] ? (Array.isArray(matches[0].attachments) ? matches[0].attachments.length : Number(matches[0].attachmentCount || matches[0].photoCount || 0)) : 0;

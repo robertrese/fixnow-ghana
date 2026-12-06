@@ -37,7 +37,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const staff = await staffContext.newPage();
     await staff.goto(STAFF_URL, { waitUntil: "load" });
     await staff.fill("#signInUsername", "moderator");
-    await staff.fill("#signInPassword", "moderator123");
+    await staff.fill("#signInPassword", "moderator-sample");
     await staff.click("#signInForm button[type=submit]");
     await staff.waitForSelector("#staffView:not([hidden]) h1");
     await staff.mouse.move(width - 40, 500);

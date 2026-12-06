@@ -119,6 +119,12 @@
       endSession("Your session has ended. Sign in again.", true);
       throw new Error("Sign in again");
     }
+    // The server refuses everything but a password change while the account must change its password.
+    if (response.status === 403 && data.passwordChangeRequired && session.user) {
+      session.user.mustChangePassword = true;
+      saveJson(STAFF_KEY, session);
+      showPasswordView(true);
+    }
     if (!response.ok || data.ok === false) {
       const error = new Error(data.error || "The server refused this (" + response.status + ")");
       error.status = response.status;
@@ -129,6 +135,7 @@
 
   // ---------- sign in and out ----------
   function showSignIn(message) {
+    closePasswordView();
     $("#staffTopbar").hidden = true;
     $("#staffTabs").hidden = true;
     $("#staffView").hidden = true;
@@ -201,6 +208,69 @@
   }
   $$("[data-sign-out]").forEach((button) => button.addEventListener("click", signOut));
 
+  // ---------- change password ----------
+  // From the menu at any time. Straight after signing in with a temporary password ("must change password") it is the
+  // only thing shown, without the menu, until a new password is saved; the server refuses everything else meanwhile.
+  const PASSWORD_MIN_LENGTH = 12;
+  let passwordForced = false;
+  function showPasswordView(forced) {
+    passwordForced = Boolean(forced);
+    closeDialog(); closePage(true);
+    $("#signInView").hidden = true;
+    $("#staffView").hidden = true;
+    $("#staffTopbar").hidden = passwordForced;
+    $("#staffTabs").hidden = passwordForced;
+    $("#passwordBrand").hidden = !passwordForced;
+    $(".s-password").classList.toggle("is-forced", passwordForced);
+    $("#passwordCancel").hidden = passwordForced;
+    $("#passwordSignOut").hidden = !passwordForced;
+    $("#passwordIntro").textContent = passwordForced
+      ? "You signed in with a temporary password. Choose your own password before you continue. Only you will know it."
+      : "Enter your current password, then choose a new one. You stay signed in here; your account is signed out on other devices.";
+    ["#currentPassword", "#newPassword", "#repeatPassword"].forEach((selector) => { $(selector).value = ""; });
+    $("#passwordStatus").textContent = "";
+    $("#passwordView").hidden = false;
+    $$("#tabButtons [data-tab]").forEach((button) => button.removeAttribute("aria-current"));
+    document.title = "Change your password: FixNow Ghana staff";
+    $("#passwordTitle").focus();
+  }
+  function closePasswordView() {
+    passwordForced = false;
+    $("#passwordView").hidden = true;
+    ["#currentPassword", "#newPassword", "#repeatPassword"].forEach((selector) => { $(selector).value = ""; });
+    $("#passwordStatus").textContent = "";
+  }
+  const firstTab = () => currentTab || (canModerate() ? "review" : "cases");
+  $$("[data-change-password]").forEach((button) => button.addEventListener("click", () => showPasswordView(false)));
+  $("#passwordCancel").addEventListener("click", () => { closePasswordView(); showTab(firstTab(), true); });
+  $("#passwordForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const status = $("#passwordStatus");
+    const current = $("#currentPassword").value;
+    const next = $("#newPassword").value;
+    const repeat = $("#repeatPassword").value;
+    const stop = (selector, message) => { status.textContent = message; $(selector).focus(); };
+    if (!current) return stop("#currentPassword", "Enter your current password.");
+    if (next.length < PASSWORD_MIN_LENGTH) return stop("#newPassword", "Use at least " + PASSWORD_MIN_LENGTH + " characters for the new password.");
+    if (next === current) return stop("#newPassword", "Choose a password different from your current one.");
+    if (repeat !== next) return stop("#repeatPassword", "The two new passwords are not the same. Type the new password again.");
+    status.textContent = "Saving...";
+    try {
+      const data = await api("/api/change-password", { method: "POST", body: { currentPassword: current, newPassword: next } });
+      session.user = Object.assign({}, session.user, data.user || {}, { mustChangePassword: false });
+      saveJson(STAFF_KEY, session);
+      const wasForced = passwordForced;
+      closePasswordView();
+      if (wasForced) await startStaff();
+      else await showTab(firstTab(), true);
+      showToast("Your password is changed.");
+    } catch (error) {
+      if ($("#passwordView").hidden) return;
+      if (error.message === "Current password is incorrect") stop("#currentPassword", "Your current password is not right. Try again.");
+      else stop("#newPassword", error.message);
+    }
+  });
+
   // ---------- side menu (900 px and wider) ----------
   // A slim 76 px rail by default, with the icons only (the counts become a small badge on the icon). It opens to the
   // full menu over the page (the page never moves) when the mouse rests on it (150 ms) and closes when it leaves
@@ -272,7 +342,7 @@
       returningFocus = false;
     });
     document.addEventListener("pointerdown", (event) => { if (tapped && !menu.contains(event.target)) setOpen(false); });
-    menu.addEventListener("click", (event) => { if (tapped && event.target.closest("[data-tab]")) setOpen(false); });
+    menu.addEventListener("click", (event) => { if (tapped && event.target.closest("[data-tab], [data-change-password]")) setOpen(false); });
     pin.addEventListener("click", () => {
       const keep = !pinned();
       document.documentElement.classList.toggle("menu-pinned", keep);
@@ -313,6 +383,7 @@
   function renderShell() {
     const user = session.user || {};
     $("#signInView").hidden = true;
+    $("#passwordView").hidden = true;
     $("#staffTopbar").hidden = false;
     $("#staffTabs").hidden = false;
     $("#staffView").hidden = false;
@@ -329,6 +400,7 @@
 
   async function startStaff() {
     if (!session.token || !session.user) return showSignIn();
+    if (session.user.mustChangePassword) return showPasswordView(true);
     renderShell();
     await refreshSummary().catch((error) => showToast(error.message));
     const first = canModerate() ? "review" : "cases";

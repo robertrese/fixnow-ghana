@@ -18,7 +18,10 @@
 <body>
   <header class="s-topbar" id="staffTopbar" hidden>
     <div class="s-brand"><img src="icon.svg" alt="" /><div><strong>FixNow Ghana</strong><span id="topbarWho">Staff</span></div></div>
-    <button class="btn" type="button" data-sign-out>Sign out</button>
+    <div class="s-topbar-actions">
+      <button class="btn btn-icon" type="button" data-change-password aria-label="Change password" title="Change password"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2"/><path d="m17 6 3 3"/><path d="m14.5 8.5 2 2"/></svg></button>
+      <button class="btn" type="button" data-sign-out>Sign out</button>
+    </div>
   </header>
 
   <div class="s-shell">
@@ -31,6 +34,7 @@
       <!-- Who is signed in and Sign out sit at the bottom, so opening the folded menu never moves the section rows. -->
       <div class="s-side-foot">
         <div class="who" id="sideWho"></div>
+        <button class="btn" type="button" data-change-password>Change password</button>
         <button class="btn" type="button" data-sign-out>Sign out</button>
       </div>
     </nav>
@@ -50,6 +54,24 @@
               </details>
               <div class="s-status" id="signInStatus" role="status"></div>
               <div class="s-actions stack"><button class="btn btn-primary" type="submit">Sign in</button><a class="btn" id="residentLink" href="fixnow-ghana.html">Back to FixNow</a></div>
+            </form>
+          </div>
+        </div>
+      </section>
+      <!-- Change password: from the menu at any time, and straight after signing in when the account has a temporary
+           password ("must change password"), when nothing else is shown until a new password is saved. -->
+      <section id="passwordView" aria-labelledby="passwordTitle" hidden>
+        <div class="s-signin s-password">
+          <div class="s-brand" id="passwordBrand"><img src="icon.svg" alt="" /><div><strong>FixNow Ghana</strong><span>Staff area</span></div></div>
+          <div class="s-card">
+            <h1 id="passwordTitle" tabindex="-1">Change your password</h1>
+            <p class="hint s-intro" id="passwordIntro">Enter your current password, then choose a new one.</p>
+            <form id="passwordForm" novalidate>
+              <label>Current password<input id="currentPassword" type="password" autocomplete="current-password" required /></label>
+              <label>New password<span class="hint" id="newPasswordHint">At least 12 characters. A few unrelated words make a strong password that is easy to remember.</span><input id="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required /></label>
+              <label>New password again<input id="repeatPassword" type="password" autocomplete="new-password" maxlength="256" required /></label>
+              <div class="s-status" id="passwordStatus" role="status"></div>
+              <div class="s-actions stack"><button class="btn btn-primary" type="submit">Save new password</button><button class="btn" type="button" id="passwordCancel">Cancel</button><button class="btn" type="button" id="passwordSignOut" data-sign-out>Sign out</button></div>
             </form>
           </div>
         </div>
