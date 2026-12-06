@@ -2934,6 +2934,7 @@ to{opacity:1;transform:none}
 .demo-banner b{color:inherit;font-weight:700}
 .profile-demo{display:grid}
 .profile-demo[hidden]{display:none}
+a.profile-action{text-decoration:none}
 html.demo-mode{scroll-padding-top:var(--demo-banner-h, 0px)}
 html.demo-mode body{padding-top:var(--demo-banner-h, 0px)}
 html.demo-mode body .welcome-screen, html.demo-mode body .modal-backdrop{top:var(--demo-banner-h, 0px)}
@@ -3285,6 +3286,10 @@ body.map-unavailable [data-focus-public]{display:none}
               <span class="row-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></span>
               <span class="row-text"><strong>Reset demo</strong><span>Start again with the sample reports. This clears what you entered in the demo.</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
             </button>
+            <a class="profile-action" id="demoStaffScreensLink" href="screens/#staff">
+              <span class="row-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></span>
+              <span class="row-text"><strong>See the staff area (screenshots)</strong><span>Moderator, office and admin screens with sample data. Staff sign in to a real server, so the demo shows pictures only.</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </a>
           </div>
         </div>
 
@@ -6990,7 +6995,7 @@ body.map-unavailable [data-focus-public]{display:none}
     document.querySelector("#responderAccessBtn").addEventListener("click", (event) => {
       if (IS_DEMO_MODE) {
         openModal("Staff sign-in is not in the demo", `<p>Staff sign in to a real FixNow server, which the demo does not use. The demo never sends anything.</p><p>The screen gallery shows every staff screen (review queue, case pages, routing, staff accounts and the audit log) with demo data.</p>`, [
-          { label: "Open the screen gallery", className: "primary", action: () => { window.location.href = "screens/"; } },
+          { label: "See the staff screens", className: "primary", action: () => { window.location.href = "screens/#staff"; } },
           { label: "Close", className: "secondary", action: closeModal }
         ], event.currentTarget);
         return;

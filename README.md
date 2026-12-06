@@ -4,6 +4,8 @@
 
 **[Try the live demo](https://robertrese.github.io/fixnow-ghana/)** (sample data; nothing you enter is sent anywhere), or **[see every screen](https://robertrese.github.io/fixnow-ghana/screens/)**
 
+**[Read the system plan](design/SYSTEM-PLAN.md)**: who uses FixNow (residents, moderators, office staff, admins), every screen including the [staff and admin area](https://robertrese.github.io/fixnow-ghana/screens/#staff) that the demo cannot sign in to, the rules and limits, how a report moves, the architecture, and what is still missing.
+
 FixNow Ghana is an offline-first civic reporting app. Residents report flooding, damaged roads, waste, water, electricity and safety problems. Moderators check each report before it appears publicly, and authorised responders see exact locations only for cases routed to their own office.
 
 <p>
