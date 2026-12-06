@@ -29,6 +29,8 @@ process.env.SCRYPT_MAXMEM = String(64 * 1024 * 1024);
 process.env.BOOTSTRAP_ADMIN_PASSWORD = "ChangeMeAdmin!2026";
 process.env.SEED_DEMO_ACCOUNTS = "1";
 process.env.PUBLIC_REPORT_LIMIT_PER_HOUR = "50";
+// The whole test sends a few hundred requests within a minute; the normal limit (180) stays the default elsewhere.
+process.env.API_RATE_LIMIT_PER_MINUTE = "1000";
 process.env.OTP_PROVIDER_WEBHOOK_URL = "http://127.0.0.1:4198/deliver";
 process.env.OTP_PROVIDER_AUTH_TOKEN = "test-provider-token";
 process.env.OTP_HASH_SECRET = "test-only-otp-hash-secret";
@@ -371,6 +373,10 @@ async function apiFailure(pathname, options = {}) {
     assert(passwordAudit.events.some((event) => event.action === "password_changed" && Number(event.entityId) === Number(responderLogin.user.id)), "a password change is recorded in the audit log");
     const shortAccount = await apiFailure("/api/users", { method: "POST", token: adminLogin.token, body: { username: "short.password", password: "Elevenchars", role: "Utility Desk", name: "Short", agency: "Sample Water and Power Desk", region: "Greater Accra", district: "Accra Metropolitan" } });
     assert(shortAccount.status === 400 && /12 characters/.test(shortAccount.data.error), "an admin cannot create a staff account with a password under 12 characters");
+    for (const takenName of ["accra.response", "  ACCRA.Response "]) {
+      const duplicate = await apiFailure("/api/users", { method: "POST", token: adminLogin.token, body: { username: takenName, password: "AnotherStrongPass!2026", role: "Utility Desk", name: "Duplicate", agency: "Sample Water and Power Desk", region: "Greater Accra", district: "Accra Metropolitan" } });
+      assert(duplicate.status === 409 && duplicate.data.error === "That username is already taken", `a taken username (${takenName.trim()}) gives a clear 409 message, not a server error`);
+    }
 
     const responderAdminConfig = await apiFailure("/api/admin/config", { token: responderLogin.token });
     assert(responderAdminConfig.status === 403, "ordinary responders must not manage platform configuration");

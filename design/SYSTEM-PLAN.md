@@ -237,7 +237,7 @@ they restart from zero when the server restarts.
 
 | What | Limit |
 | --- | --- |
-| Any request to the server | 180 per minute per network address |
+| Any request to the server | 180 per minute per network address (`API_RATE_LIMIT_PER_MINUTE`) |
 | Staff sign-in requests | 20 per minute per network address |
 | New public reports | 5 per hour per network address (`PUBLIC_REPORT_LIMIT_PER_HOUR`, can be changed in settings) |
 | Staff account lockout | 5 failed sign-ins within 15 minutes lock that username for 10 minutes (kept in the database) |
