@@ -20,7 +20,7 @@
     Reopened: ["Acknowledged", "In Progress", "Escalated"],
     Resolved: []
   };
-  const ROLES = ["Moderator", "District Assembly", "Disaster Response Desk", "Utility Desk", "Field Responder", "Admin"];
+  const ROLES = ["Moderator", "District Assembly", "Disaster Response Desk", "Utility Desk", "Field Responder", "Office lead", "Admin"];
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.prototype.slice.call((root || document).querySelectorAll(selector));
@@ -51,7 +51,9 @@
   function role() { return String((session.user && session.user.role) || "").toLowerCase(); }
   function canModerate() { return role() === "admin" || role() === "moderator"; }
   function isAdmin() { return role() === "admin"; }
-  function canAssign() { return /admin|moderator|lead|coordinator|supervisor|manager/.test(role()); }
+  // Office leads assign their own office's cases; the server limits them to staff of the same office and area.
+  function isOfficeLead() { return role() === "office lead"; }
+  function canAssign() { return canModerate() || isOfficeLead(); }
   function myId() { return Number((session.user && session.user.id) || 0); }
   function plural(count, word, many) { return count + " " + (count === 1 ? word : (many || word + "s")); }
   function when(iso) {
@@ -821,7 +823,7 @@
     if (!data) return;
     const assignee = report.operations && report.operations.assignment && report.operations.assignment.assignee;
     const people = data.responders || [];
-    openDialog(assignee ? "Reassign this case" : "Assign this case", "<p>Only active staff whose area covers this case are listed.</p>" +
+    openDialog(assignee ? "Reassign this case" : "Assign this case", "<p>" + (canModerate() ? "Only active staff whose area covers this case are listed." : "Only active staff of " + esc(session.user.agency || "your office") + " whose area covers this case are listed.") + "</p>" +
       '<label>Assign to<select id="assignTo"><option value="">Choose a person</option>' + people.map((p) => '<option value="' + p.id + '">' + esc(p.name || p.username) + (p.agency ? ", " + esc(p.agency) : "") + "</option>").join("") + "</select></label>" +
       textField("assignPublic", "Public update", "Residents following this report see this.", true) + textField("assignPrivate", "Internal note (optional)", "Staff only.", false), [
       { label: "Save", className: "btn-primary", action: async () => {
@@ -977,7 +979,7 @@
     const rec = routing.recommendation;
     const actions = [];
     if (!rec) actions.push({ label: "Create a recommendation", className: "btn-primary", action: async () => { await api("/api/reports/" + encodeURIComponent(report.id) + "/routing/recommend", { method: "POST", body: {} }); closeDialog(true); showToast("Recommendation recorded. Nothing has been sent."); routingDialog(report); } });
-    if (rec && canAssign()) actions.push({ label: "Choose a different office", action: () => overrideDialog(report) });
+    if (rec && canModerate()) actions.push({ label: "Choose a different office", action: () => overrideDialog(report) });
     if (rec && isAdmin()) actions.push({ label: "Record a delivery", action: () => deliveryDialog(report, routing) });
     actions.push({ label: "Close", action: closeDialog });
     openDialog("Routing", (rec

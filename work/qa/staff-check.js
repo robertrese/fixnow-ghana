@@ -325,6 +325,64 @@ const devices = [["phone", 390, 844], ["small", 320, 640], ["laptop", 1280, 800]
     if (errors.length) fail(`${label}: page errors ${errors.join("; ")}`);
     await context.close();
   }
+
+  // Office lead: sees its own office's cases like the office's responders, can assign or reassign them only to staff of
+  // the same office and area, and is never offered "Choose a different office" (that stays with moderators and admins).
+  const leadUsername = `qa.lead.${Date.now().toString(36)}`;
+  const leadPassword = `Lead-password-${Date.now().toString(36)}`;
+  const leadCreated = await fetch(`${API}/api/users`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` }, body: JSON.stringify({ username: leadUsername, password: leadPassword, role: "Office lead", name: "QA Office Lead", agency: "Sample District Assembly", region: "Greater Accra", district: "Accra Metropolitan", mustChangePassword: false }) });
+  if (!leadCreated.ok) fail(`office lead: could not create the test account (${leadCreated.status})`);
+  else for (const [device, width, height] of devices.filter(([name]) => name !== "small")) {
+    const context = await browser.newContext(contextOptions(width, height));
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      window.__cspViolations = [];
+      document.addEventListener("securitypolicyviolation", (event) => window.__cspViolations.push(event.violatedDirective + " " + (event.blockedURI || "inline")));
+    });
+    const label = `office lead ${device}`;
+    await page.goto(STAFF_URL, { waitUntil: "load" });
+    await page.fill("#signInUsername", leadUsername);
+    await page.fill("#signInPassword", leadPassword);
+    await page.click("#signInForm button[type=submit]");
+    await page.waitForSelector("#staffView:not([hidden]) h1");
+    await page.click('[data-queue="institutional"]');
+    await page.waitForTimeout(800);
+    const titles = await page.$$eval("[data-open] h3", (rows) => rows.map((row) => row.textContent));
+    if (!titles.length) { fail(`${label}: the lead should see its office's cases`); await context.close(); continue; }
+    if (titles.some((title) => NOT_MINE.assembly.includes(title))) fail(`${label}: the lead sees another office's case`);
+    await page.click("[data-open]");
+    await page.waitForSelector('[data-act="assign"]', { timeout: 8000 }).catch(() => fail(`${label}: the lead should be offered Assign on its office's case`));
+    await page.click('[data-act="routing"]');
+    await page.waitForSelector("#dialogBackdrop:not([hidden])");
+    await page.waitForTimeout(300);
+    if (await page.$('#dialogActions button:text-is("Choose a different office")')) fail(`${label}: the lead must not be offered Choose a different office`);
+    await page.click("#dialogActions button:last-child");
+    await page.waitForSelector("#dialogBackdrop", { state: "hidden" });
+    await page.click('[data-act="assign"]');
+    await page.waitForSelector("#assignTo");
+    const options = await page.$$eval("#assignTo option", (items) => items.slice(1).map((item) => item.textContent));
+    if (!options.some((text) => /Sample Assembly Desk/.test(text)) || options.some((text) => /Water and Power|Flood Response|Moderation/.test(text))) fail(`${label}: the lead should be offered only staff of its own office (${options.join(" / ")})`);
+    if (!/Sample District Assembly/.test(await page.textContent("#dialogBackdrop p"))) fail(`${label}: the assign dialog should say only the office's staff are listed`);
+    await waitForStill(page);
+    const before = await page.evaluate(() => window.__cspViolations.length);
+    await page.screenshot({ path: path.join(out, `lead-${device}-assign.png`) });
+    await page.evaluate((count) => { window.__cspViolations.length = count; }, before);
+    await page.evaluate(axeSource);
+    const violations = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } })).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 2).join(", ")}`));
+    if (violations.length) fail(`${label}, assign dialog: ${violations.join(" | ")}`);
+    const small = await page.evaluate(() => [...document.querySelectorAll("#dialogBackdrop button, #dialogBackdrop select")].filter((el) => el.getClientRects().length && el.getBoundingClientRect().height < 44).map((el) => (el.textContent || el.id).trim().slice(0, 30)));
+    if (small.length) fail(`${label}, assign dialog: targets under 44 px: ${small.join(", ")}`);
+    await page.selectOption("#assignTo", { label: options.find((text) => /Sample Assembly Desk/.test(text)) });
+    await page.fill("#assignPublic", "A responder from the office has been given this case.");
+    await page.click("#dialogActions .btn-primary");
+    await page.waitForFunction(() => /Assigned to Sample Assembly Desk/.test(document.body.textContent) || /Sample Assembly Desk, Sample District Assembly/.test(document.body.textContent), null, { timeout: 8000 }).catch(() => fail(`${label}: the case should show the new assignee after saving`));
+    const csp = await page.evaluate(() => window.__cspViolations);
+    if (csp.length) fail(`${label}: content security policy blocked ${[...new Set(csp)].join(", ")}`);
+    if (errors.length) fail(`${label}: page errors ${errors.join("; ")}`);
+    await context.close();
+  }
   await browser.close();
   console.log(failures ? `${failures} staff check(s) failed${THEME_LABEL}` : `Staff area: every role, phone, 320 px and laptop, 0 WCAG violations, no sideways scrolling, 44 px targets, private details only on case pages${THEME_LABEL}.`);
   process.exit(failures ? 1 : 0);
