@@ -18,6 +18,10 @@ const PUBLIC_ORIGIN = process.env.PUBLIC_ORIGIN || "*";
 const APP_ENV = String(process.env.APP_ENV || "development").trim().toLowerCase();
 const TRUST_PROXY = ["1", "true", "yes"].includes(String(process.env.TRUST_PROXY || "").toLowerCase());
 const SESSION_TTL_HOURS = Number(process.env.SESSION_TTL_HOURS || 12);
+// One rule for every staff password, wherever it is set: an admin creating an account, an approved onboarding request,
+// an accepted invitation, or the person changing their own password.
+const STAFF_PASSWORD_MIN_LENGTH = 12;
+const STAFF_PASSWORD_MAX_LENGTH = 256;
 const BODY_LIMIT_BYTES = Number(process.env.BODY_LIMIT_BYTES || 2_000_000);
 const REQUIRE_HTTPS = ["1", "true", "yes"].includes(String(process.env.REQUIRE_HTTPS || "").toLowerCase());
 const TLS_KEY_PATH = process.env.TLS_KEY_PATH ? path.resolve(process.env.TLS_KEY_PATH) : "";
@@ -2227,10 +2231,18 @@ function initDatabase() {
   }
 }
 
+function staffPasswordProblem(password) {
+  const value = String(password || "");
+  if (value.length < STAFF_PASSWORD_MIN_LENGTH) return `Use at least ${STAFF_PASSWORD_MIN_LENGTH} characters for the password`;
+  if (value.length > STAFF_PASSWORD_MAX_LENGTH) return `Use at most ${STAFF_PASSWORD_MAX_LENGTH} characters for the password`;
+  return "";
+}
+
 function insertUser(input) {
   const username = sanitizeUsername(input.username);
-  if (!username) throw new Error("Username is required");
-  if (!input.password || String(input.password).length < 8) throw new Error("Password must be at least 8 characters");
+  if (!username) throw Object.assign(new Error("Username is required"), { statusCode: 400 });
+  const passwordProblem = staffPasswordProblem(input.password);
+  if (passwordProblem) throw Object.assign(new Error(passwordProblem), { statusCode: 400 });
 
   const stamp = nowIso();
   db.prepare(`
@@ -2273,20 +2285,23 @@ function seedDatabase() {
     role: "Admin",
     name: "System Admin",
     agency: "FixNow Ghana",
-    mustChangePassword: true
+    // The first admin must choose their own password at first sign-in. The only exception is local development with
+    // the sample accounts (SEED_DEMO_ACCOUNTS, refused in production), where the generated password is kept in the
+    // local settings file for the QA tools.
+    mustChangePassword: !SEED_DEMO_ACCOUNTS
   });
 
   if (!SEED_DEMO_ACCOUNTS) return;
 
   const demoUsers = [
-    ["assembly", "assembly123", "District Assembly", "Sample Assembly Desk", "Sample District Assembly", "Greater Accra", "Accra Metropolitan"],
-    ["nadmo", "nadmo123", "Disaster Response Desk", "Sample Flood Response Desk", "Sample Flood Response Desk", "Greater Accra", "Accra Metropolitan"],
-    ["utility", "utility123", "Utility Desk", "Sample Utility Desk", "Sample Water and Power Desk", "Greater Accra", "Accra Metropolitan"],
-    ["moderator", "moderator123", "Moderator", "Moderation Desk", "FixNow Moderation", "", ""]
+    ["assembly", "assembly-sample", "District Assembly", "Sample Assembly Desk", "Sample District Assembly", "Greater Accra", "Accra Metropolitan"],
+    ["nadmo", "nadmo-sample", "Disaster Response Desk", "Sample Flood Response Desk", "Sample Flood Response Desk", "Greater Accra", "Accra Metropolitan"],
+    ["utility", "utility-sample", "Utility Desk", "Sample Utility Desk", "Sample Water and Power Desk", "Greater Accra", "Accra Metropolitan"],
+    ["moderator", "moderator-sample", "Moderator", "Moderation Desk", "FixNow Moderation", "", ""]
   ];
 
   for (const [username, password, role, name, agency, region, district] of demoUsers) {
-    insertUser({ username, password, role, name, agency, region, district, mustChangePassword: true });
+    insertUser({ username, password, role, name, agency, region, district, mustChangePassword: false });
   }
 }
 
@@ -4220,6 +4235,12 @@ async function handler(req, res) {
     const actor = authenticate(req);
     if (!actor) return send(req, res, 401, { ok: false, error: "Login required" });
 
+    // An account marked "must change password" can do nothing else until the person has chosen a new password.
+    const passwordChangeAllowed = new Set(["/api/me", "/api/change-password", "/api/logout"]);
+    if (Number(actor.must_change_password) && !passwordChangeAllowed.has(pathname)) {
+      return send(req, res, 403, { ok: false, error: "Choose a new password before you continue", passwordChangeRequired: true });
+    }
+
     if (req.method === "POST" && pathname === "/api/logout") {
       const token = readBearerToken(req);
       if (token) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(sha256(token));
@@ -4233,18 +4254,22 @@ async function handler(req, res) {
 
     if (req.method === "POST" && pathname === "/api/change-password") {
       const body = await readBody(req);
+      // A signed-in session cannot be used to guess the current password: 10 tries per account in 15 minutes.
+      consumeSecurityRateLimit(`change-password:${actor.id}`, 10, 15 * 60 * 1000, "Too many password attempts. Try again later.");
       if (!verifyPassword(body.currentPassword || "", actor.password_hash)) {
         return send(req, res, 403, { ok: false, error: "Current password is incorrect" });
       }
-      if (!body.newPassword || String(body.newPassword).length < 10) {
-        return send(req, res, 400, { ok: false, error: "New password must be at least 10 characters" });
+      const newPasswordProblem = staffPasswordProblem(body.newPassword);
+      if (newPasswordProblem) return send(req, res, 400, { ok: false, error: newPasswordProblem });
+      if (String(body.newPassword) === String(body.currentPassword || "")) {
+        return send(req, res, 400, { ok: false, error: "Choose a password different from your current one" });
       }
       const stamp = nowIso();
       db.prepare("UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ?")
         .run(createPasswordHash(body.newPassword), stamp, actor.id);
       db.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?").run(actor.id, sha256(readBearerToken(req)));
       logAudit(actor, "password_changed", "user", actor.id, {}, req);
-      return send(req, res, 200, { ok: true });
+      return send(req, res, 200, { ok: true, user: publicUser(db.prepare("SELECT * FROM users WHERE id = ?").get(actor.id)) });
     }
 
     if (req.method === "PATCH" && pathname === "/api/admin/emergency-contacts") {
@@ -4589,7 +4614,7 @@ function startServer() {
       console.log("Direct TLS is not enabled. Use Nginx/Certbot for production HTTPS, or set TLS_KEY_PATH and TLS_CERT_PATH.");
     }
     if (SEED_DEMO_ACCOUNTS) {
-      console.log("Seeded demo users on first run: assembly/assembly123, nadmo/nadmo123, utility/utility123, moderator/moderator123");
+      console.log("Seeded demo users on first run: assembly/assembly-sample, nadmo/nadmo-sample, utility/utility-sample, moderator/moderator-sample");
     }
     console.log("Bootstrap admin on first run: admin / value from BOOTSTRAP_ADMIN_PASSWORD");
   });

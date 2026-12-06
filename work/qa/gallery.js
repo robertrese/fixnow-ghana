@@ -194,7 +194,7 @@ function screen(id, group, label, note) { if (!screens.some((s) => s.id === id))
       const closeStaffPage = async () => { if (await staff.evaluate(() => !document.querySelector("#staffPage").hidden)) await staff.click("#pageBack"); };
       await staff.goto(STAFF_URL, { waitUntil: "load" });
       await sshot("30-staff-sign-in", "Staff: Sign in");
-      await signIn("moderator", "moderator123");
+      await signIn("moderator", "moderator-sample");
       await sshot("31-staff-review", "Staff: Review queue", "Immediate danger and Critical first, then longest waiting.");
       await staff.click("[data-open]");
       await staff.waitForSelector("#pageTitle:not(:empty)");
@@ -210,7 +210,7 @@ function screen(id, group, label, note) { if (!screens.some((s) => s.id === id))
       await staff.waitForTimeout(800);
       await sshot("35-staff-all-cases", "Staff: All cases (moderator)", "Shows which verified cases no office can see yet.");
       await signOut();
-      await signIn("nadmo", "nadmo123");
+      await signIn("nadmo", "nadmo-sample");
       await sshot("36-staff-desk-cases", "Staff: Desk cases (sample flood response desk)", "Only cases verified or escalated and routed to this office.");
       await staff.click("[data-open]");
       await staff.waitForSelector("#pageTitle:not(:empty)");

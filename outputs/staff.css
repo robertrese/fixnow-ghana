@@ -373,3 +373,17 @@ input,select,textarea{border-radius:16px}
 @media (min-width:900px) and (prefers-reduced-motion:reduce){
   html:not(.menu-pinned) .s-tabs{transition:none}
 }
+
+/* Change password: a round key button beside Sign out in the phone top bar (a full "Change password" label does not
+   fit beside Sign out on a 320 px phone; the button is named for screen readers), and the brand name shortens rather
+   than pushing the buttons off screen. On laptops the full button sits at the bottom of the side menu. */
+.s-topbar .s-brand{flex:1 1 auto}
+.s-topbar .s-brand strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.s-topbar-actions{display:flex;align-items:center;flex:0 0 auto;margin-left:8px}
+.s-topbar-actions .btn + .btn{margin-left:8px}
+.btn-icon{width:44px;min-width:44px;padding:0}
+.btn-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* The Change password card starts at the left like every staff page; only straight after signing in with a temporary
+   password, when nothing else is shown, is it centred like the sign-in card. */
+.s-signin.s-password{margin:0}
+.s-signin.s-password.is-forced{margin:24px auto}

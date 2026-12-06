@@ -41,10 +41,10 @@ work/fixnow-backend/data/fixnow.sqlite
 The first startup creates an `admin` user only when `BOOTSTRAP_ADMIN_PASSWORD` is supplied through the deployment environment. It creates no users when that value is absent.
 
 Demo users are created only when `SEED_DEMO_ACCOUNTS=1` is explicitly set in a non-production demo or test environment:
-  - `assembly` / `assembly123`
-  - `nadmo` / `nadmo123`
-  - `utility` / `utility123`
-  - `moderator` / `moderator123`
+  - `assembly` / `assembly-sample`
+  - `nadmo` / `nadmo-sample`
+  - `utility` / `utility-sample`
+  - `moderator` / `moderator-sample`
 
 For production, leave `SEED_DEMO_ACCOUNTS` unset and use a long secret `BOOTSTRAP_ADMIN_PASSWORD` from a secret manager.
 

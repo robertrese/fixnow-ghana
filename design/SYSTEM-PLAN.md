@@ -169,6 +169,7 @@ its own page.
 | Office cases | Only cases verified or escalated and routed to this office, in its area. | Office responders | <img src="screens/img/light-laptop-36-staff-desk-cases.webp" width="220" alt="Office cases"> |
 | Case page | Exact location for staff whose area covers the report; contact details only for the assigned responder, moderators and admins. Each opening is audited. | Staff who can see the report | <img src="screens/img/light-laptop-37-staff-case-page.webp" width="220" alt="Case page"> |
 | Post an update | A public update for the resident, kept apart from the internal note. | Staff who can act on the case | <img src="screens/img/light-laptop-38-staff-update.webp" width="220" alt="Post an update"> |
+| Change password | Current password, then a new one of at least 12 characters, twice. Opened from the menu (a key button beside Sign out on phones). For an account that must change its password, the only screen after signing in, with Sign out. | Every signed-in staff member | Not in the gallery yet |
 
 ### Admin screens (inside the staff area)
 
@@ -232,6 +233,7 @@ they restart from zero when the server restarts.
 | Staff account lockout | 5 failed sign-ins within 15 minutes lock that username for 10 minutes (kept in the database) |
 | Resident SMS codes (switched off) | 5 per phone, 8 per device and 20 per network address, each per hour; a code lasts 5 minutes (settable from 2 to 15), can be resent after 60 seconds (30 to 600), and allows 5 wrong tries (3 to 10) |
 | Resident password sign-in (switched off) | 10 per phone and 30 per network address, each per 15 minutes |
+| Staff password changes | 10 per account per 15 minutes |
 | Request size | 2,000,000 bytes per request (`BODY_LIMIT_BYTES`) |
 
 There is **no limit** on the number of reports per person overall (only the hourly limit per network address), on how
@@ -241,10 +243,14 @@ many reports a moderator or office can handle, or on the number of staff account
 
 - A staff session lasts **12 hours** (`SESSION_TTL_HOURS`). A resident account session would last 24 hours (settable
   from 1 to 168), but resident accounts are switched off.
-- Staff passwords are stored with scrypt. The server needs at least **8 characters** when an account is created and
-  **10** when a password is changed; the staff area asks admins for at least **12** for a temporary password.
+- Staff passwords are stored with scrypt and must be at least **12 characters** everywhere: when an account is created,
+  when a password is changed, and in the staff area (`STAFF_PASSWORD_MIN_LENGTH`). A new password must differ from the
+  current one.
+- An account marked "must change password" (new accounts, and the first admin except on a local demo server) can do
+  nothing else until it is changed: the server refuses every request except `/api/me`, `/api/change-password` and
+  `/api/logout`. A change is audited (`password_changed`) and signs the account out on other devices.
 - An invitation code lasts **7 days** by default (1 to 30).
-- There is no password reset for staff, and the staff area has no screen to change a password (section 7).
+- There is no password reset for staff (section 7).
 
 ### Internal work targets (staff only)
 
@@ -397,9 +403,8 @@ Honest list, from the code and the project notes:
   Home Screen, offline, camera, location, calls) need the app online over HTTPS and have not been done.
 - **No real agencies.** All offices are samples. No agency has agreed to use FixNow, and there is no connection to any
   agency system: an admin can only record by hand that an office was told by another route.
-- **Staff passwords:** no password reset ("forgot password"), and no screen in the staff area to change a password,
-  although the server has a change-password request. New accounts are marked "must change password", but nothing
-  makes the person change it. The minimum length differs between creating (8) and changing (10) a password.
+- **Staff password reset:** there is no "forgot password", and an admin cannot set a new temporary password for an
+  existing account. Changing a password needs the current one.
 - **Joining as staff:** admins can create invitation codes, but there is no screen to accept one. Offices can ask to
   join through the server (`/api/onboarding/request`), but no screen sends or reviews those requests.
 - **Assigning cases:** the server lets only moderators, admins and roles named lead, coordinator, supervisor or
