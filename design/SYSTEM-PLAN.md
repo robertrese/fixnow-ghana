@@ -420,6 +420,9 @@ Honest list, from the code and the project notes:
 - **Data retention** runs only when an admin starts it, and reports, photos and the audit log have no time limit.
 - **Request limits** live in the server's memory, so they reset on restart and would not be shared across several
   servers.
-- **Android:** the Android app has not yet been rebuilt and checked with the current V4 design.
+- **Android:** the debug app was rebuilt with the V4 design on 1 December 2026 (from `main` after pull request 5) and
+  passed the smoke, insets, theme, staff and motion checks on Android 11 and the smoke check on Android 16 (pull request
+  6). It is a debug build only: there is no signed release on the Play Store, and every later change to the web files
+  needs a rebuild and the smoke check before an APK is handed out.
 - **Other devices:** basic phones would need SMS or USSD, which is a separate project. An App Store app would need a
   Mac, a paid Apple Developer account and Apple's approval, and is not planned without the owner's decision.
