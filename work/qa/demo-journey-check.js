@@ -56,6 +56,10 @@ const server = http.createServer((req, res) => {
     const axe = async (name) => {
       await page.waitForTimeout(300);
       await page.evaluate(axeSource);
+      // A toast stands still for 1.5 s and then fades out. If the scan started while it was showing, the fade could
+      // begin during the scan and the contrast of a half-faded toast would be measured, so wait for any toast to leave
+      // first, then until nothing on the page is moving.
+      await page.waitForFunction(() => !document.querySelector("#toast.show"), null, { timeout: 4000 }).catch(() => {});
       await waitForStill(page);
       const v = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } })).violations.map((x) => `${x.id}: ${x.nodes.map((n) => n.target.join(" ")).slice(0, 2).join(", ")}`));
       if (v.length) axeFails.push(`${name}: ${v.join(" | ")}`);
